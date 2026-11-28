@@ -17,7 +17,7 @@ function temporaryDirectory(context: TestContext): string {
     return directory;
 }
 
-/** A path whose parent is a regular file, so opening it fails with ENOTDIR. */
+// A path whose parent is a regular file, so opening it fails with ENOTDIR.
 function unopenablePath(context: TestContext): string {
     const blocker = join(temporaryDirectory(context), "blocker");
     writeFileSync(blocker, "");

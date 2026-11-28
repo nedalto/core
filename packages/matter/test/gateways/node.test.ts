@@ -16,7 +16,7 @@ import { PeerTimingParameters } from "@matter/main/protocol";
 import { CommissioningFlowType, NodeId as SdkNodeId, QrPairingCodeCodec } from "@matter/main/types";
 
 import { ValidationError } from "@nedalto/contract/common/errors.ts";
-import { parseNodeId, toEndpointId, toNodeId } from "@nedalto/contract/common/ids.ts";
+import { type NodeId, parseNodeId, toEndpointId, toNodeId } from "@nedalto/contract/common/ids.ts";
 import {
     DecommissioningRejectedError,
     NodeNotFoundError,
@@ -29,6 +29,15 @@ import { QuietLogger } from "../helpers/logger.ts";
 import { type TestDevice, TestNetwork, untilConnected } from "../helpers/network.ts";
 
 const UNKNOWN = toNodeId(0xdeadn);
+
+const isNotFound =
+    (nodeId: NodeId) =>
+    (error: unknown): boolean => {
+        assert.ok(error instanceof NodeNotFoundError);
+        assert.equal(error.code, "NOT_FOUND_ERROR");
+        assert.deepEqual(error.data, { nodeId });
+        return true;
+    };
 
 const isInvalidSetupCode =
     (message: RegExp) =>
@@ -296,7 +305,7 @@ describe("MatterNodeGateway", () => {
             await controller.node.decommission(nodeId, force);
 
             assert.deepEqual(bus.emitted.slice(before), emitted(nodeId));
-            assert.throws(() => controller.node.getInfo(nodeId), NodeNotFoundError);
+            assert.throws(() => controller.node.getInfo(nodeId), isNotFound(nodeId));
             assert.equal(bridge.device.lifecycle.isCommissioned, force);
         });
     }
@@ -307,7 +316,7 @@ describe("MatterNodeGateway", () => {
         const { controller } = await network.startController();
         await controller.node.commission(manualCode);
 
-        await assert.rejects(controller.node.decommission(UNKNOWN), NodeNotFoundError);
+        await assert.rejects(controller.node.decommission(UNKNOWN), isNotFound(UNKNOWN));
     });
 
     test("decommission rejects a second call for a node that is being decommissioned", async (t) => {
@@ -404,7 +413,7 @@ describe("MatterNodeGateway", () => {
         const network = new TestNetwork(t);
         const { controller } = await network.startController();
 
-        assert.throws(() => controller.node.getInfo(UNKNOWN), NodeNotFoundError);
+        assert.throws(() => controller.node.getInfo(UNKNOWN), isNotFound(UNKNOWN));
     });
 
     test("getInfo throws NodeNotFoundError for a node the controller does not have", async (t) => {
@@ -413,7 +422,7 @@ describe("MatterNodeGateway", () => {
         const { controller } = await network.startController();
         await controller.node.commission(manualCode);
 
-        assert.throws(() => controller.node.getInfo(UNKNOWN), NodeNotFoundError);
+        assert.throws(() => controller.node.getInfo(UNKNOWN), isNotFound(UNKNOWN));
     });
 
     test("connectionOf is disconnected for an unknown node", async (t) => {
@@ -528,7 +537,7 @@ describe("MatterNodeGateway", () => {
         assert.deepEqual(new Set(endpoints.map((endpoint) => endpoint.nodeId)), new Set([nodeId]));
         assert.deepEqual(nodeIdsOf(firstBus), new Set([nodeId]));
         assert.deepEqual(nodeIdsOf(secondBus), new Set([nodeId]));
-        assert.throws(() => secondGateway.getInfo(UNKNOWN), NodeNotFoundError);
+        assert.throws(() => secondGateway.getInfo(UNKNOWN), isNotFound(UNKNOWN));
         assert.equal(secondGateway.connectionOf(UNKNOWN), "disconnected");
     });
 
@@ -638,7 +647,7 @@ describe("MatterNodeGateway", () => {
         const network = new TestNetwork(t);
         const { controller } = await network.startController();
 
-        assert.throws(() => controller.node.endpointsOf(UNKNOWN), NodeNotFoundError);
+        assert.throws(() => controller.node.endpointsOf(UNKNOWN), isNotFound(UNKNOWN));
     });
 
     test("reports nothing of endpoint 0 while the device is commissioned", async (t) => {

@@ -31,7 +31,7 @@
       "error",
       { "allowForKnownSafeCalls": [{ "from": "package", "package": "node:test", "name": ["describe", "test"] }] }
     ],
-    "typescript/no-misused-promises": "error",
+    "typescript/no-misused-promises": ["error", { "checksConditionals": { "flagUnions": "strict" } }],
     "typescript/no-unsafe-type-assertion": "error",
     "typescript/switch-exhaustiveness-check": "error",
     "unicorn/filename-case": ["error", { "case": "kebabCase" }]

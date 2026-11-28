@@ -14,12 +14,10 @@ import type { EndpointRecord } from "@nedalto/contract/endpoint/types.ts";
 import type { NodeRecord } from "@nedalto/contract/node/types.ts";
 import type { RoomRecord } from "@nedalto/contract/room/types.ts";
 
-/**
- * A row as node:sqlite returns it, every column untyped. The assertions on rows are safe because
- * every table is STRICT: SQLite checks the type of each column when it is written, so what a
- * column holds on reading is what its declaration says. Every INTEGER comes out as a bigint
- * (the connection sets `readBigInts`), so a column the record holds as a number is converted here.
- */
+// A row as node:sqlite returns it, every column untyped. The assertions on rows are safe because
+// every table is STRICT: SQLite checks the type of each column when it is written, so what a
+// column holds on reading is what its declaration says. Every INTEGER comes out as a bigint
+// (the connection sets `readBigInts`), so a column the record holds as a number is converted here.
 type Row = Record<string, SQLOutputValue>;
 
 // SQLite always answers `PRAGMA user_version` with one row holding an integer.
@@ -30,10 +28,8 @@ export const readUserVersion = (connection: DatabaseSync): number =>
 export const insertedRow = (statement: StatementSync, ...values: SQLInputValue[]): Row =>
     statement.get(...values) as Row;
 
-/**
- * Node 26.13: a bigint of 2^63 or more cannot be bound, so a Matter node id (a uint64) is stored
- * as the signed int64 with the same bits.
- */
+// Node 26.13: a bigint of 2^63 or more cannot be bound, so a Matter node id (a uint64) is stored
+// as the signed int64 with the same bits.
 const toStoredMatterId = (matterId: bigint): bigint => BigInt.asIntN(64, matterId);
 
 export const toStoredNodeId = (nodeId: NodeId): bigint => toStoredMatterId(parseNodeId(nodeId));
@@ -45,13 +41,14 @@ export function toStoredEndpointKey(endpointId: EndpointId): [nodeId: bigint, nu
 
 export const toStoredRoomId = (roomId: RoomId): bigint => BigInt(roomId);
 
-const fromStoredNodeId = (stored: bigint): NodeId => toNodeId(BigInt.asUintN(64, stored));
+const fromStoredMatterId = (matterId: bigint): bigint => BigInt.asUintN(64, matterId);
+//const fromStoredNodeId = (stored: bigint): NodeId => toNodeId(BigInt.asUintN(64, stored));
 
-export const toNodeRecord = (row: Row): NodeRecord => ({ id: fromStoredNodeId(row.id as bigint) });
+export const toNodeRecord = (row: Row): NodeRecord => ({ id: toNodeId(fromStoredMatterId(row.id as bigint)) });
 
 // The connection reads every INTEGER as a bigint, so the endpoint number is turned back into a number.
 export function toEndpointRecord(row: Row): EndpointRecord {
-    const nodeId = fromStoredNodeId(row.node_id as bigint);
+    const nodeId = toNodeId(fromStoredMatterId(row.node_id as bigint));
     const number = Number(row.number);
     return {
         id: toEndpointId(nodeId, number),

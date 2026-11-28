@@ -60,4 +60,5 @@ Before calling a change done, review its diff as a reviewer would: every changed
 - A package's `exports` lists only the modules `apps/hub` imports; `packages/contract` alone exports every module.
 - Collaborators passed as one object have a `…Deps` type and are destructured in the signature.
 - A standalone function is an arrow when its body is a single expression and a `function` declaration otherwise; functions held in object properties and inline callbacks are arrows.
+- In a module, each top-level declaration comes after the ones it uses: a helper function just before the first function that uses it, with that function's other helpers, and of two functions that call each other, the exported one first.
 - A package's factory scopes the logger with `get`; its classes receive the logger they write to.

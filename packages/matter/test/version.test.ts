@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { InternalError } from "@nedalto/contract/common/errors.ts";
-
 import { versionAttributesOf } from "../src/version.ts";
+import { isInternalError } from "./helpers/errors.ts";
 
 describe("versionAttributesOf", () => {
     test("weighs major, minor and patch by a million, a thousand and one", () => {
@@ -37,7 +36,7 @@ describe("versionAttributesOf", () => {
     ];
     for (const { title, version } of invalid) {
         test(`throws InternalError for ${title}`, () => {
-            assert.throws(() => versionAttributesOf(version), InternalError);
+            assert.throws(() => versionAttributesOf(version), isInternalError);
         });
     }
 });
