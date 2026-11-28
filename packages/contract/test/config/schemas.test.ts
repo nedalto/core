@@ -11,7 +11,7 @@ const DEFAULTS = {
     matter: {},
 };
 
-/** The issues of the `ValidationError` that validating `input` throws. */
+// The issues of the `ValidationError` that validating `input` throws.
 function issuesOf(input: unknown): readonly ValidationIssue[] {
     try {
         validateConfig(input);
@@ -23,10 +23,8 @@ function issuesOf(input: unknown): readonly ValidationIssue[] {
     return assert.fail(`expected ${JSON.stringify(input)} to be rejected`);
 }
 
-/** The path of each issue, to check which field a value was rejected for. */
-function rejectedPaths(input: unknown): unknown[] {
-    return issuesOf(input).map((issue) => issue.path);
-}
+// The path of each issue, to check which field a value was rejected for.
+const rejectedPaths = (input: unknown): unknown[] => issuesOf(input).map((issue) => issue.path);
 
 describe("validateConfig", () => {
     test("returns the defaults for an empty object", () => {

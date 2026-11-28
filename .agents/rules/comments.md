@@ -12,6 +12,7 @@ When in doubt, leave it out.
 - `//` inside bodies, or above a declaration that is not exported, for a non-obvious local why.
 - Tool directives keep their own syntax.
 - A few lines at most; anything longer is an ADR in `docs/decisions/`, linked from the comment.
+- Wrap comments by hand within 120 columns, the `printWidth` of `.oxfmtrc.json`: the formatter does not wrap them.
 - Do not state a guarantee a test or a type could check: write the test or the type.
 - Protocol rules that no single type expresses go in `docs/protocol.md`, not in JSDoc.
 - Do not restate the code, narrate rejected alternatives or answer a reviewer in advance.

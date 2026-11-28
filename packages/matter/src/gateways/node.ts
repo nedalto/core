@@ -192,8 +192,8 @@ export class MatterNodeGateway implements NodeGateway {
     }
 
     #observePeer(peer: ClientNode): void {
-        // @matter/general 0.18.0: a group holds on to what it observes until it is closed, so each peer has its own, which
-        // goes when the peer does.
+        // @matter/general 0.18.0: a group holds on to what it observes until it is closed, so each peer has its own,
+        // which goes when the peer does.
         const observers = new ObserverGroup();
         this.#peers.set(peer, { observers, nodeId: undefined });
         observers.on(peer.lifecycle.connectionStateChanged, (state) => {

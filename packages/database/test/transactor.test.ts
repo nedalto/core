@@ -10,9 +10,9 @@ function openConnection(): DatabaseSync {
     return connection;
 }
 
-const insert = (connection: DatabaseSync, value: string): void => {
+function insert(connection: DatabaseSync, value: string): void {
     connection.prepare("INSERT INTO t (value) VALUES (?)").run(value);
-};
+}
 
 const rowCount = (connection: DatabaseSync): number => connection.prepare("SELECT value FROM t").all().length;
 

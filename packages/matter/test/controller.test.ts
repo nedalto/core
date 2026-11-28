@@ -2,8 +2,7 @@ import "../src/sdk-config.ts";
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { InternalError } from "@nedalto/contract/common/errors.ts";
-
+import { isInternalError } from "./helpers/errors.ts";
 import { TestNetwork, untilConnected } from "./helpers/network.ts";
 
 describe("MatterController", () => {
@@ -11,14 +10,14 @@ describe("MatterController", () => {
         const network = new TestNetwork(t);
         const { controller } = network.controller();
 
-        assert.throws(() => controller.node, InternalError);
-        assert.throws(() => controller.endpoint, InternalError);
+        assert.throws(() => controller.node, isInternalError);
+        assert.throws(() => controller.endpoint, isInternalError);
         await controller.start();
         assert.doesNotThrow(() => controller.node);
         assert.doesNotThrow(() => controller.endpoint);
         await controller.stop();
-        assert.throws(() => controller.node, InternalError);
-        assert.throws(() => controller.endpoint, InternalError);
+        assert.throws(() => controller.node, isInternalError);
+        assert.throws(() => controller.endpoint, isInternalError);
     });
 
     test("stop() does nothing before start()", async (t) => {

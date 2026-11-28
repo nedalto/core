@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { InternalError, ValidationError } from "@nedalto/contract/common/errors.ts";
+import { ValidationError } from "@nedalto/contract/common/errors.ts";
 import { isTaggedBytes, isTaggedInteger } from "@nedalto/contract/common/wire.ts";
 import type { AttributeValue } from "@nedalto/contract/endpoint/types.ts";
 
 import { denormalizeValue, normalizeInteger, normalizeValue } from "../src/normalize.ts";
+import { isInternalError } from "./helpers/errors.ts";
 import { TestNetwork } from "./helpers/network.ts";
 
 describe("normalizeValue", () => {
@@ -95,7 +96,7 @@ describe("normalizeValue", () => {
     ];
     for (const { title, value } of unsupported) {
         test(`throws InternalError for ${title}`, () => {
-            assert.throws(() => normalizeValue(value), InternalError);
+            assert.throws(() => normalizeValue(value), isInternalError);
         });
     }
 });
