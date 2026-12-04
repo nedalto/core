@@ -1,6 +1,6 @@
 import { DatabaseSync } from "node:sqlite";
 
-import { IntegrationError, InternalError } from "@nedalto/contract/common/errors.ts";
+import { InternalError } from "@nedalto/contract/common/errors.ts";
 import type { Lifecycle } from "@nedalto/contract/common/lifecycle.ts";
 import type { Transactor } from "@nedalto/contract/database/ports.ts";
 import type { EndpointRepository } from "@nedalto/contract/endpoint/ports.ts";
@@ -112,9 +112,9 @@ class SqliteDatabase implements Database {
                     connection.exec(`PRAGMA user_version = ${migration.version};`);
                 });
             } catch (error) {
-                throw new IntegrationError(`Migration ${migration.version} failed`, {
+                throw new InternalError(`Migration ${migration.version} failed`, {
                     cause: error,
-                    data: { reason: "migration-failed", version: migration.version },
+                    data: { version: migration.version },
                 });
             }
             this.#logger.notice("migrated to schema version", migration.version, migration.description);

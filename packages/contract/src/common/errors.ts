@@ -12,13 +12,17 @@ interface AppErrorOptions extends ErrorOptions {
     data?: Readonly<Record<string, WireValue>>;
 }
 
-/** Base of the errors a client can receive. `cause` is for the log only. */
+/**
+ * Base of the errors a client can receive. `cause` is for the log only.
+ * See `docs/decisions/0006-error-model.md`.
+ */
 export abstract class AppError extends Error {
     abstract readonly code: ErrorCode;
 
     /**
-     * What a client receives besides the code. A subclass with a fixed shape narrows it with
-     * `declare readonly data: …`, never with a field: a field is reset to `undefined` after `super()`.
+     * What a client receives besides the code; the data of an `InternalError` goes only to the log.
+     * A subclass with a fixed shape narrows it with `declare readonly data: …`, never with a field: a field is reset
+     * to `undefined` after `super()`.
      */
     readonly data: Readonly<Record<string, WireValue>> | undefined;
 
@@ -56,7 +60,7 @@ export class ConflictError extends AppError {
     readonly code = "CONFLICT_ERROR";
 }
 
-/** A system outside the hub failed or refused the request: the Matter SDK, a device, SQLite. */
+/** A system outside the hub failed or refused the request: the Matter SDK or a device. */
 export class IntegrationError extends AppError {
     readonly code = "INTEGRATION_ERROR";
 }
@@ -66,7 +70,7 @@ export class UnreachableError extends AppError {
     readonly code = "UNREACHABLE_ERROR";
 }
 
-/** An unexpected failure: a bug. */
+/** An unexpected failure of the hub: a bug, or a failure of its own storage. */
 export class InternalError extends AppError {
     readonly code = "INTERNAL_ERROR";
 }

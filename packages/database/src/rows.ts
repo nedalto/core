@@ -42,7 +42,6 @@ export function toStoredEndpointKey(endpointId: EndpointId): [nodeId: bigint, nu
 export const toStoredRoomId = (roomId: RoomId): bigint => BigInt(roomId);
 
 const fromStoredMatterId = (matterId: bigint): bigint => BigInt.asUintN(64, matterId);
-//const fromStoredNodeId = (stored: bigint): NodeId => toNodeId(BigInt.asUintN(64, stored));
 
 export const toNodeRecord = (row: Row): NodeRecord => ({ id: toNodeId(fromStoredMatterId(row.id as bigint)) });
 
