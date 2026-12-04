@@ -15,6 +15,12 @@ export type RoomId = Brand<string, "RoomId">;
 
 const NODE_ID_LENGTH = 16;
 
+// Nineteen digits hold 2^63 − 1, and the cap spares `BigInt` a long text.
+const ROOM_ID = /^(0|[1-9][0-9]{0,18})$/;
+
+// The largest rowid SQLite gives: Node 26.13 fails to bind a larger number (`ERR_INVALID_ARG_VALUE`).
+const MAX_ROW_ID = 2n ** 63n - 1n;
+
 export const toNodeId = (matterId: bigint): NodeId => matterId.toString(16).padStart(NODE_ID_LENGTH, "0") as NodeId;
 
 export const toEndpointId = (nodeId: NodeId, number: number): EndpointId => `${nodeId}-${number}` as EndpointId;
@@ -29,3 +35,7 @@ export const parseEndpointId = (endpointId: EndpointId): { readonly matterId: bi
     matterId: parseNodeId(endpointId.slice(0, NODE_ID_LENGTH) as NodeId),
     number: Number(endpointId.slice(NODE_ID_LENGTH + 1)),
 });
+
+/** Whether `value` is a `RoomId` in its canonical form, as `toRoomId` writes it. */
+export const isRoomId = (value: unknown): value is RoomId =>
+    typeof value === "string" && ROOM_ID.test(value) && BigInt(value) <= MAX_ROW_ID;

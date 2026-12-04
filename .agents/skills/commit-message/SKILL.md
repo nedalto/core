@@ -45,7 +45,10 @@ Each only when it applies, in this order, separated by a blank line:
 
 1. `Closes #N`, or `Refs #N` if the issue stays open.
 2. A final trailer block with nothing else in it:
-   - `Assisted-by: <tool>` (for example `Assisted-by: Claude Code`), one line per AI tool that helped write the change.
+   - `Breaking-change: <what clients must change>; SCHEMA_VERSION <n>` whenever a client of the protocol in `docs/protocol.md` must change to keep working, regardless of version or release status.
+     Drop the SCHEMA_VERSION part if it did not change.
+     The prose still explains the change.
+   - `Assisted-by: <tool>` (for example `Assisted-by: Claude Code`), one line per AI tool that helped write the change, after any `Breaking-change` line.
      The human who opens the PR is the author; AI tools are never co-authors.
      No other attribution: no `Co-Authored-By` for an AI, no generated-by lines, no session links, no `Signed-off-by`.
      If a tool already added its line, do not repeat it.
@@ -93,9 +96,11 @@ Report command failures with typed error codes
 
 Command errors now carry a code from a fixed list plus an optional
 message, so clients can tell a timeout from an unreachable node.
+Clients must map codes instead of displaying the reason text.
 Rationale in docs/decisions/<adr>.md.
 
 Closes #<issue>
 
+Breaking-change: command errors drop `reason`; SCHEMA_VERSION <n>
 Assisted-by: Claude Code
 ```

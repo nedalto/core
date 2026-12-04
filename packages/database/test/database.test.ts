@@ -3,7 +3,7 @@ import { existsSync, writeFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { describe, test } from "node:test";
 
-import { IntegrationError, InternalError } from "@nedalto/contract/common/errors.ts";
+import { InternalError } from "@nedalto/contract/common/errors.ts";
 
 import { createSqliteDatabase } from "../src/database.ts";
 import { MIGRATIONS } from "../src/migrations.ts";
@@ -91,7 +91,7 @@ describe("createSqliteDatabase", () => {
         await database.stop();
     });
 
-    test("fails start() with an IntegrationError and applies no part of the failed migration", async (context) => {
+    test("fails start() with an InternalError and applies no part of the failed migration", async (context) => {
         // An `endpoints` table of another shape, so the migration creates `rooms` and `nodes` and then fails.
         const path = temporaryDatabasePath(context);
         const raw = new DatabaseSync(path);
@@ -101,9 +101,9 @@ describe("createSqliteDatabase", () => {
         defer(context, () => database.stop());
 
         await assert.rejects(database.start(), (error) => {
-            assert.ok(error instanceof IntegrationError);
-            assert.equal(error.code, "INTEGRATION_ERROR");
-            assert.deepEqual(error.data, { reason: "migration-failed", version: MIGRATIONS[0]?.version });
+            assert.ok(error instanceof InternalError);
+            assert.equal(error.code, "INTERNAL_ERROR");
+            assert.deepEqual(error.data, { version: MIGRATIONS[0]?.version });
             assert.ok(error.cause instanceof Error);
             assert.match(error.cause.message, /table endpoints already exists/);
             return true;
@@ -125,6 +125,19 @@ describe("createSqliteDatabase", () => {
         const database = createSqliteDatabase(path, new RecordingLogger());
 
         await assert.rejects(database.start(), { code: "ERR_SQLITE_ERROR" });
+    });
+
+    test("lets the error of SQLite through when another connection holds the write lock", async (context) => {
+        const path = temporaryDatabasePath(context);
+        const database = createSqliteDatabase(path, new RecordingLogger());
+        defer(context, () => database.stop());
+        await database.start();
+        const raw = new DatabaseSync(path);
+        defer(context, () => raw.close());
+        raw.exec("BEGIN IMMEDIATE");
+
+        // 5 is SQLITE_BUSY.
+        assert.throws(() => database.room.create("Kitchen"), { code: "ERR_SQLITE_ERROR", errcode: 5 });
     });
 
     test("does nothing on stop() after a failed start()", async (context) => {

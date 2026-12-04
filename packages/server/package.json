@@ -9,11 +9,19 @@
     "directory": "packages/server"
   },
   "type": "module",
+  "exports": {
+    "./server.ts": "./src/server.ts"
+  },
   "scripts": {
     "type": "tsc",
     "test": "node --test --test-timeout=30000 \"test/**/*.test.ts\""
   },
+  "dependencies": {
+    "@nedalto/contract": "*",
+    "ws": "^8.23.1"
+  },
   "devDependencies": {
-    "@types/node": "^26.6.6"
+    "@types/node": "^26.6.6",
+    "@types/ws": "^8.18.2"
   }
 }

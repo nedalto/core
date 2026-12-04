@@ -25,6 +25,10 @@ Rooms have no Matter counterpart.
   A string compares with `===` and keys a `Map`, which an endpoint's pair of values does not.
   Hex matches how Matter and its SDK write node ids, the fixed width makes the separator unambiguous, and `-`, unlike `:`, does not turn the id into a URL scheme.
 
+- Each id has one canonical form, the one `ids.ts` writes, and the API accepts no other, so an entity is always named by the same string: a `RoomId` has no sign and no leading zero, and is at most 2^63 − 1, the largest rowid SQLite gives (`isRoomId`).
+- Clients get the same strings.
+  A node id can go beyond 2^53, which a JSON number does not carry exactly ([0004](0004-integers-and-bytes-of-device-values.md)), and as strings the three ids take one form on the wire as in the code.
+
 - SQLite stores the native values, and `packages/database` converts them:
   - `nodes.id` holds the node id, and `endpoints` has the primary key `(node_id, number)`, stored `WITHOUT ROWID`.
   - Node 26.13 cannot bind a bigint of 2^63 or more, so a node id is stored as the signed 64-bit integer with the same bits.
@@ -47,4 +51,4 @@ Rooms have no Matter counterpart.
 
 Ids are short and match what Matter and its SDK log.
 If the Matter storage is regenerated or restored without the database, or the other way round, an id can end up naming another device.
-Exposing these ids to clients, and validating them, belongs to the API.
+Clients treat the ids as opaque ([the protocol](../protocol.md#ids)), so none depends on what an id is made of.

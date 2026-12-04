@@ -20,6 +20,7 @@ The hub names devices after the ids that the Matter storage in it gave them, so 
 The token has no default and none is generated.
 It must be at least 8 characters long.
 It may contain only ASCII letters, digits, the characters `-_.~!#$%&'*+^|` and the backtick.
+Generate it at random, for instance with `node -p "crypto.randomBytes(16).toString('hex')"`, since a short or common one can be guessed.
 
 ## Configuration file
 
@@ -36,12 +37,15 @@ The token is not part of the file.
 
 ### `server`
 
-| Field  | Default     | Constraints                                    |
-| ------ | ----------- | ---------------------------------------------- |
-| `host` | `"0.0.0.0"` | A non-empty string: an address or a host name. |
-| `port` | `8080`      | An integer from 1024 to 65535.                 |
+| Field  | Default | Constraints                                    |
+| ------ | ------- | ---------------------------------------------- |
+| `host` | none    | A non-empty string: an address or a host name. |
+| `port` | `8080`  | An integer from 1024 to 65535.                 |
 
 The address and the port the WebSocket server listens on.
+Leave `host` out to listen on every address: on `::` where the system has IPv6, which most systems also open to IPv4, and on `0.0.0.0` otherwise.
+The server speaks plain WebSocket (`ws://`), so the token crosses the network in clear.
+Do not expose the hub to the internet, even behind TLS; to reach it from outside, use a VPN into the network it runs on.
 
 ### `logger`
 
