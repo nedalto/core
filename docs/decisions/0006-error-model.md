@@ -26,7 +26,9 @@ An `INTERNAL_ERROR` always says `"Internal error"` and carries nothing but its c
 Failures of the handshake are close codes ([0005](0005-authentication-in-the-websocket-handshake.md)).
 
 The operator reads the cause in the log of the hub.
-The failure of a request is logged once, where it is translated into the response, and only if it is unexpected: an error that is not an `AppError`, or an `InternalError`, goes at error.
+The failure of a request is logged once, where it is translated into the response.
+An unexpected one, an error that is not an `AppError` or an `InternalError`, goes at error; the base `IntegrationError`, which still has to be classified, at warn; and any other `INTEGRATION_ERROR`, or any error with a `cause` that is not a `VALIDATION_ERROR`, at info, with its direct cause.
+Any other failure says all there is in its response and is not logged, such as a `VALIDATION_ERROR`, which the client fixes even when the SDK found it, a check of the hub itself, or a `NOT_FOUND_ERROR` that a device answered.
 Where an error is produced, only what the client will never see is logged: an error that is swallowed, a second failure that would be lost, or work that does not come from a request.
 
 What each code means for a client is in [the protocol](../protocol.md#errors).

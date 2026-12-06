@@ -9,6 +9,9 @@ import {
     UnreachableError,
     ValidationError,
 } from "@nedalto/contract/common/errors.ts";
+import { toEndpointId, toNodeId } from "@nedalto/contract/common/ids.ts";
+import { InteractionRejectedError } from "@nedalto/contract/endpoint/errors.ts";
+import { CommissioningFailedError } from "@nedalto/contract/node/errors.ts";
 import { JsonRpcErrorCode } from "@nedalto/contract/server/types.ts";
 
 import { logRequestFailure, parseClientMessage, toJsonRpcError } from "../src/json-rpc.ts";
@@ -135,7 +138,8 @@ describe("parseClientMessage", () => {
 });
 
 describe("logRequestFailure", () => {
-    const METHOD = "room.add";
+    const METHOD = "node.commission";
+    const CAUSE = new RangeError("no device answered");
 
     function logged(error: unknown): RecordingLogger {
         const logger = new RecordingLogger();
@@ -144,22 +148,100 @@ describe("logRequestFailure", () => {
     }
 
     test("writes at error what is not an AppError and an InternalError, with the error", () => {
-        for (const error of [new TypeError("bug"), "bug", new InternalError("bug", { cause: new RangeError("x") })]) {
+        for (const error of [new TypeError("bug"), "bug", new InternalError("bug", { cause: CAUSE })]) {
             assert.deepEqual(logged(error).calls, [
                 { level: "error", values: ["handler failed unexpectedly", METHOD, error] },
             ]);
         }
     });
 
-    test("writes nothing for any other AppError, even with a cause", () => {
-        const cause = new RangeError("no answer");
+    test("writes at warn the whole error for an IntegrationError of the base class", () => {
         for (const error of [
-            new ValidationError("Invalid input", { cause, issues: [] }),
-            new NotFoundError("No such room", { cause }),
-            new ConflictError("Taken", { cause }),
-            new IntegrationError("Refused", { cause }),
-            new UnreachableError("Asleep", { cause }),
+            new IntegrationError("Commissioning failed", { cause: CAUSE }),
+            new IntegrationError("no"),
         ]) {
+            assert.deepEqual(logged(error).calls, [{ level: "warn", values: ["request failed", METHOD, error] }]);
+        }
+    });
+
+    test("writes at info the code, message, data and cause of a subclass of IntegrationError", () => {
+        const error = new CommissioningFailedError("not-found", CAUSE);
+
+        assert.deepEqual(logged(error).calls, [
+            {
+                level: "info",
+                values: [
+                    "request failed",
+                    METHOD,
+                    "INTEGRATION_ERROR",
+                    "Commissioning failed: not-found",
+                    { reason: "not-found" },
+                    "cause:",
+                    "RangeError: no device answered",
+                ],
+            },
+        ]);
+    });
+
+    test("writes at info any other error with a cause, leaving out the data it does not have", () => {
+        const error = new ConflictError("Taken", { cause: CAUSE });
+
+        assert.deepEqual(logged(error).calls, [
+            {
+                level: "info",
+                values: [
+                    "request failed",
+                    METHOD,
+                    "CONFLICT_ERROR",
+                    "Taken",
+                    "cause:",
+                    "RangeError: no device answered",
+                ],
+            },
+        ]);
+    });
+
+    test("writes at info an error the device decided, without the cause it does not have", () => {
+        const error = new InteractionRejectedError(
+            toEndpointId(toNodeId(10n), 1),
+            6,
+            { commandId: 1 },
+            { status: 0x87 },
+        );
+
+        assert.deepEqual(logged(error).calls, [
+            { level: "info", values: ["request failed", METHOD, "INTEGRATION_ERROR", error.message, error.data] },
+        ]);
+    });
+
+    test("writes as text a cause that is not an Error", () => {
+        const [call] = logged(new UnreachableError("Asleep", { cause: 42 })).calls;
+
+        assert.deepEqual(call?.values.slice(-2), ["cause:", "42"]);
+    });
+
+    test("names a cause by its class when its name is that of Error, as those of the SDK are", () => {
+        class DeviceGoneError extends Error {}
+        const [call] = logged(new UnreachableError("Asleep", { cause: new DeviceGoneError("gone") })).calls;
+
+        assert.deepEqual(call?.values.slice(-2), ["cause:", "DeviceGoneError: gone"]);
+    });
+
+    test("writes only the direct cause, without going down the chain", () => {
+        const direct = new Error("direct", { cause: new Error("deeper") });
+        const [call] = logged(new UnreachableError("Asleep", { cause: direct })).calls;
+
+        assert.deepEqual(call?.values.slice(-2), ["cause:", "Error: direct"]);
+    });
+
+    test("writes nothing for a ValidationError, even with a cause", () => {
+        const error = new ValidationError("Invalid input", { cause: CAUSE, issues: [] });
+
+        assert.deepEqual(logged(error).calls, []);
+    });
+
+    test("writes nothing for the checks of the hub itself, which have no cause", () => {
+        for (const error of [new NotFoundError("No such room"), new ConflictError("Taken")]) {
             assert.deepEqual(logged(error).calls, []);
         }
     });

@@ -366,13 +366,13 @@ describe("classifyInteractionError", () => {
             timedOut: false,
             type: IntegrationError,
             code: "INTEGRATION_ERROR",
-            data: { endpointId, clusterId },
+            data: { endpointId, clusterId, attributeId: 0 },
         },
     ];
 
     for (const { title, sdkError, timedOut, type, code, data } of cases) {
         test(`maps ${title} to ${type.name} with its data`, () => {
-            expectClassified(classifyInteractionError(endpointId, clusterId, sdkError, timedOut), {
+            expectClassified(classifyInteractionError(endpointId, clusterId, { attributeId: 0 }, sdkError, timedOut), {
                 type,
                 code,
                 data,
@@ -380,6 +380,17 @@ describe("classifyInteractionError", () => {
             });
         });
     }
+
+    test("names the command in the data of any other error of an invoke", () => {
+        const sdkError = new AbortedError("aborted");
+
+        expectClassified(classifyInteractionError(endpointId, clusterId, { commandId: 1 }, sdkError, false), {
+            type: IntegrationError,
+            code: "INTEGRATION_ERROR",
+            data: { endpointId, clusterId, commandId: 1 },
+            cause: sdkError,
+        });
+    });
 });
 
 describe("classifyAttributeStatus", () => {

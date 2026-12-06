@@ -3,13 +3,12 @@ import type { TestContext } from "node:test";
 import { validateServerMessage } from "@nedalto/contract/server/schemas.ts";
 import { SUBPROTOCOL } from "@nedalto/contract/server/types.ts";
 
-import { roomHandlers } from "../../src/handlers/room.ts";
-import { WebSocketTransport } from "../../src/transport.ts";
-import { RoomUseCase } from "../../src/use-cases/room.ts";
-import { RoomView } from "../../src/views/room.ts";
+import { createWebSocketTransport, type Transport } from "../../src/server.ts";
 import { RecordingBus } from "./bus.ts";
+import { FakeEndpointGateway, FakeNodeGateway } from "./gateway.ts";
 import { RecordingLogger } from "./logger.ts";
-import { MemoryRoomRepository } from "./repository.ts";
+import { MemoryEndpointRepository, MemoryNodeRepository, MemoryRoomRepository } from "./repository.ts";
+import { RecordingTransactor } from "./transactor.ts";
 
 export const TOKEN = "s3cret-token";
 
@@ -65,27 +64,26 @@ export interface ConnectOptions {
     readonly version?: string | null;
 }
 
-/** A fake for each collaborator of the transport. */
+/** A fake for each port of the server. */
 export const createFakes = () => ({
     bus: new RecordingBus(),
     logger: new RecordingLogger(),
+    transactor: new RecordingTransactor(),
+    nodeRepository: new MemoryNodeRepository(),
+    endpointRepository: new MemoryEndpointRepository(),
     roomRepository: new MemoryRoomRepository(),
+    nodeGateway: new FakeNodeGateway(),
+    endpointGateway: new FakeEndpointGateway(),
 });
 
 type Fakes = ReturnType<typeof createFakes>;
 
-/** A transport on loopback over the fakes, with the handlers that `createWebSocketTransport` gives it. */
-export function createTransport({ bus, logger, roomRepository }: Fakes, port = 0): WebSocketTransport {
-    const roomView = new RoomView(roomRepository);
-    const roomUseCase = new RoomUseCase({ roomRepository, bus });
-    return new WebSocketTransport(
-        { logger, bus, roomView, handlers: roomHandlers({ roomView, roomUseCase }) },
-        { host: "127.0.0.1", port, authToken: TOKEN },
-    );
-}
+/** The transport of the server over the fakes, on loopback. */
+export const createTransport = (fakes: Fakes, port = 0): Transport =>
+    createWebSocketTransport(fakes, { host: "127.0.0.1", port, authToken: TOKEN });
 
 export type Started = Fakes & {
-    readonly transport: WebSocketTransport;
+    readonly transport: Transport;
 
     /** Opens a connection with the WebSocket of Node, which the test closes at its end. */
     readonly connect: (options?: ConnectOptions) => Promise<Client>;

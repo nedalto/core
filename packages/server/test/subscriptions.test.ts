@@ -2,23 +2,37 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
 import { InternalError } from "@nedalto/contract/common/errors.ts";
-import { toRoomId } from "@nedalto/contract/common/ids.ts";
+import { toNodeId, toRoomId } from "@nedalto/contract/common/ids.ts";
 import { JsonRpcErrorCode } from "@nedalto/contract/server/types.ts";
 
+import { LIGHT_SHAPE, lightOf, stateOf } from "./helpers/fixtures.ts";
 import { startTransport } from "./helpers/transport.ts";
 
 const KITCHEN = { id: toRoomId(7n), name: "Kitchen" };
 const SUBSCRIBE = '{"jsonrpc":"2.0","method":"hub.subscribe","id":"sub"}';
 
 describe("Subscriptions", () => {
-    test("answers hub.subscribe with the snapshot of the rooms", async (context) => {
-        const { connect, roomRepository } = await startTransport(context);
+    test("answers hub.subscribe with the snapshot of the nodes, the endpoints and the rooms", async (context) => {
+        const { connect, nodeRepository, endpointRepository, roomRepository, nodeGateway, endpointGateway } =
+            await startTransport(context);
+        const node = nodeRepository.create(toNodeId(10n));
+        const light = endpointRepository.create(lightOf(node.id, 1));
+        endpointGateway.shapes.set(light.id, LIGHT_SHAPE);
+        nodeGateway.connections.set(node.id, "connected");
         const kitchen = roomRepository.create("Kitchen");
         const client = await connect();
 
         const response = await client.call("hub.subscribe");
 
-        assert.deepEqual(response, { jsonrpc: "2.0", id: 1, result: { rooms: [kitchen] } });
+        assert.deepEqual(response, {
+            jsonrpc: "2.0",
+            id: 1,
+            result: {
+                nodes: [{ id: node.id, connection: "connected" }],
+                endpoints: [stateOf(light)],
+                rooms: [kitchen],
+            },
+        });
     });
 
     test("sends the snapshot before an event that is emitted right after it is composed", async (context) => {

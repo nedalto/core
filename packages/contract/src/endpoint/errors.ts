@@ -39,7 +39,8 @@ export class CommandNotFoundError extends NotFoundError {
     }
 }
 
-type InteractionTarget = { readonly attributeId: number } | { readonly commandId: number };
+/** The attribute or the command of a request to a device. */
+export type InteractionTarget = { readonly attributeId: number } | { readonly commandId: number };
 
 // What the device answered: a Matter status code, and the status code of the cluster when it gives one.
 type InteractionStatus = { readonly status: number; readonly clusterStatus?: number };

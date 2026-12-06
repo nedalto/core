@@ -5,6 +5,11 @@ import type { AttributeValue } from "@nedalto/contract/endpoint/types.ts";
 const MIN_SAFE = BigInt(Number.MIN_SAFE_INTEGER);
 const MAX_SAFE = BigInt(Number.MAX_SAFE_INTEGER);
 
+// No field of Matter 1.6.1 nests more than 6 levels, tags included (@matter/model 0.18.0). The limit leaves room for
+// the specification to grow, and keeps a deeper value from overflowing the stack of the hub: in Node 26.14,
+// `JSON.parse` reads half a million levels within the largest message, and this conversion recurses on each one.
+const MAX_DEPTH = 32;
+
 /** The form of an integer on the wire: a `number` in the safe range and a `TaggedInteger` outside it. */
 export const normalizeInteger = (value: bigint): number | TaggedInteger =>
     value >= MIN_SAFE && value <= MAX_SAFE ? Number(value) : { $integer: value.toString() };
@@ -68,18 +73,12 @@ function normalizeObject(value: object | null): AttributeValue {
 const invalid = (path: string, message: string): ValidationError =>
     new ValidationError("Invalid input", { issues: [{ path, message }] });
 
-/**
- * Converts a value from a client into what the SDK takes, at any depth: a `TaggedInteger` into a `number` in the
- * safe range and a `bigint` outside it, and `TaggedBytes` into a `Uint8Array`.
- * Whether the value fits its field is checked when the request is built, in `request.ts`.
- * Throws `ValidationError` with `path` for any other object with a key that starts with `$`, for NaN and the
- * infinities, and for a string that is not valid Unicode.
- * See `docs/decisions/0004-integers-and-bytes-of-device-values.md`.
- */
-export function denormalizeValue(value: AttributeValue, path: string): unknown {
+// `depth` is the level of `value`, counting the outermost value as the first.
+function denormalize(value: AttributeValue, path: string, depth: number): unknown {
     if (typeof value === "number") {
-        // JSON cannot carry them, but code in the hub can, and @matter/types 0.18.0 checks a number only against the
-        // limits of its type, which NaN passes (`validateBoundaries` in `TlvNumber.js`).
+        // JSON has neither, but `JSON.parse` reads a number too large for a double, such as `1e400`, as an infinity,
+        // and code in the hub can produce NaN, which @matter/types 0.18.0 would send, as it checks a number only
+        // against the limits of its type (`validateBoundaries` in `TlvNumber.js`).
         if (!Number.isFinite(value)) {
             throw invalid(path, `${path} holds ${value}, which is not a Matter number`);
         }
@@ -93,8 +92,11 @@ export function denormalizeValue(value: AttributeValue, path: string): unknown {
     if (typeof value !== "object" || value === null) {
         return value;
     }
+    if (depth > MAX_DEPTH) {
+        throw invalid(path, `${path} is nested more than ${MAX_DEPTH} levels deep`);
+    }
     if (Array.isArray(value)) {
-        return value.map((item: AttributeValue) => denormalizeValue(item, path));
+        return value.map((item: AttributeValue) => denormalize(item, path, depth + 1));
     }
     if (Object.keys(value).some((key) => key.startsWith("$"))) {
         if (isTaggedInteger(value)) {
@@ -108,5 +110,16 @@ export function denormalizeValue(value: AttributeValue, path: string): unknown {
         throw invalid(path, `${path} holds a key that starts with $ and is not a valid tag`);
     }
     // Not by assignment, which for a key `__proto__` would change the prototype instead of adding the field.
-    return Object.fromEntries(Object.entries(value).map(([key, field]) => [key, denormalizeValue(field, path)]));
+    return Object.fromEntries(Object.entries(value).map(([key, field]) => [key, denormalize(field, path, depth + 1)]));
 }
+
+/**
+ * Converts a value from a client into what the SDK takes, at every level: a `TaggedInteger` into a `number` in the
+ * safe range and a `bigint` outside it, and `TaggedBytes` into a `Uint8Array`.
+ * Whether the value fits its field is checked when the request is built, in `request.ts`.
+ * Throws `ValidationError` with `path` for a value nested more than 32 levels deep, counting each array and object,
+ * tags included; for any other object with a key that starts with `$`; for NaN and the infinities; and for a string
+ * that is not valid Unicode.
+ * See `docs/decisions/0004-integers-and-bytes-of-device-values.md`.
+ */
+export const denormalizeValue = (value: AttributeValue, path: string): unknown => denormalize(value, path, 1);

@@ -116,6 +116,10 @@ describe("normalizeInteger", () => {
     });
 });
 
+// `inner` inside `levels` arrays and objects, by turns.
+const nested = (levels: number, inner: AttributeValue): AttributeValue =>
+    levels === 0 ? inner : nested(levels - 1, levels % 2 === 0 ? [inner] : { field: inner });
+
 describe("denormalizeValue", () => {
     test("turns a tagged integer into a number in the safe range and a bigint outside it", () => {
         assert.equal(denormalizeValue({ $integer: "30" }, "value"), 30);
@@ -164,7 +168,15 @@ describe("denormalizeValue", () => {
         assert.equal(denormalizeValue(2 ** 60, "args"), 2 ** 60);
     });
 
+    test("takes a value nested 32 levels deep, counting each array and object, tags included", () => {
+        const deepest = nested(31, { $integer: "1" });
+
+        assert.deepEqual(denormalizeValue(deepest, "value"), nested(31, 1));
+    });
+
     const rejected: { title: string; value: AttributeValue }[] = [
+        { title: "a value nested more than 32 levels deep", value: nested(32, { $integer: "1" }) },
+        { title: "an empty array nested more than 32 levels deep", value: nested(32, []) },
         { title: "a malformed tag", value: { $integer: "05" } },
         { title: "an object with another key that starts with $", value: { field: { $other: "x" } } },
         { title: "NaN", value: Number.NaN },

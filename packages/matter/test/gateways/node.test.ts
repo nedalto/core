@@ -23,7 +23,7 @@ import {
     NodeUnreachableError,
 } from "@nedalto/contract/node/errors.ts";
 
-import { MatterNodeGateway, toNodeConnection } from "../../src/gateways/node.ts";
+import { fitLabel, MatterNodeGateway, toNodeConnection } from "../../src/gateways/node.ts";
 import { RecordingBus } from "../helpers/bus.ts";
 import { QuietLogger } from "../helpers/logger.ts";
 import { type TestDevice, TestNetwork, untilConnected } from "../helpers/network.ts";
@@ -133,6 +133,28 @@ describe("toNodeConnection", () => {
     }
 });
 
+describe("fitLabel", () => {
+    test("keeps a label of up to 32 bytes in UTF-8 as it is", () => {
+        for (const label of ["Kitchen light", "a".repeat(32), "é".repeat(16)]) {
+            assert.equal(fitLabel(label), label);
+        }
+    });
+
+    test("cuts a longer label at 32 bytes in UTF-8, counting bytes and not characters", () => {
+        assert.equal(fitLabel("a".repeat(40)), "a".repeat(32));
+        assert.equal(fitLabel("é".repeat(20)), "é".repeat(16));
+    });
+
+    test("cuts before a character that does not fit whole, a pair of surrogates included", () => {
+        assert.equal(fitLabel(`${"a".repeat(31)}é`), "a".repeat(31));
+        assert.equal(fitLabel(`${"a".repeat(30)}💡`), "a".repeat(30));
+    });
+
+    test("drops the white space that the cut leaves at the end", () => {
+        assert.equal(fitLabel(`${"a".repeat(30)}  bulb`), "a".repeat(30));
+    });
+});
+
 describe("MatterNodeGateway", () => {
     test("commission joins the device of a manual pairing code and returns its node and endpoint", async (t) => {
         const network = new TestNetwork(t);
@@ -167,6 +189,13 @@ describe("MatterNodeGateway", () => {
             title: "a fallback when the product name is blank too",
             device: { nodeLabel: "", productName: "   " },
             expected: "Matter Device",
+        },
+        // @matter/node 0.18.0 measures the label of a device in UTF-16 units (`constraint.js`), so it takes twenty
+        // "é", which are 40 bytes of UTF-8.
+        {
+            title: "the label of the node, cut to the bytes that a name holds",
+            device: { nodeLabel: "é".repeat(20) },
+            expected: "é".repeat(16),
         },
     ];
     for (const { title, device, expected } of nameCases) {

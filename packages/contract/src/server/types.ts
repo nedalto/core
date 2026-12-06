@@ -1,5 +1,21 @@
-import type { RoomId } from "../common/ids.ts";
+import type { NodeId, RoomId } from "../common/ids.ts";
+import type {
+    EndpointGetParams,
+    EndpointInvokeParams,
+    EndpointReadParams,
+    EndpointSetNameParams,
+    EndpointSetRoomParams,
+    EndpointWriteParams,
+} from "../endpoint/schemas.ts";
+import type { AttributeValue, EndpointState } from "../endpoint/types.ts";
 import type { NoParams } from "../internal/valibot.ts";
+import type {
+    NodeCommissionParams,
+    NodeDecommissionParams,
+    NodeGetInfoParams,
+    NodeGetParams,
+} from "../node/schemas.ts";
+import type { NodeInfo, NodeState } from "../node/types.ts";
 import type { RoomAddParams, RoomGetParams, RoomRemoveParams, RoomSetNameParams } from "../room/schemas.ts";
 import type { RoomState } from "../room/types.ts";
 
@@ -41,6 +57,8 @@ export type HandshakeCloseCode = (typeof HandshakeCloseCode)[keyof typeof Handsh
 
 /** The state of the hub at the moment a client subscribes, which `hub.subscribe` returns. */
 export interface Snapshot {
+    readonly nodes: readonly NodeState[];
+    readonly endpoints: readonly EndpointState[];
     readonly rooms: readonly RoomState[];
 }
 
@@ -50,6 +68,36 @@ export interface Snapshot {
  */
 export interface MethodMap {
     "hub.subscribe": { params: NoParams; result: Snapshot };
+
+    "node.list": { params: NoParams; result: readonly NodeState[] };
+    "node.get": { params: NodeGetParams; result: NodeState };
+
+    /** `null` while the hub does not know what the node reports: it has not read it yet, or has lost it. */
+    "node.getInfo": { params: NodeGetInfoParams; result: NodeInfo | null };
+
+    /** Joins the device that the setup code names, from its manual pairing code or its QR payload, to the fabric. */
+    "node.commission": { params: NodeCommissionParams; result: NodeId };
+
+    /**
+     * Removes the node from the fabric and from the hub, and waits for the device as long as the Matter SDK does: up to
+     * about 90 s for one that is off (`defaultConnectionTimeout` in @matter/protocol 0.18.0).
+     * With `force` the node is removed without contacting the device, which keeps the fabric until it is factory reset:
+     * until then, commissioning it again fails with `already-commissioned`.
+     */
+    "node.decommission": { params: NodeDecommissionParams; result: null };
+
+    "endpoint.list": { params: NoParams; result: readonly EndpointState[] };
+    "endpoint.get": { params: EndpointGetParams; result: EndpointState };
+    "endpoint.read": { params: EndpointReadParams; result: AttributeValue };
+    "endpoint.write": { params: EndpointWriteParams; result: null };
+
+    /**
+     * `args` holds the fields of the command as an object, and a command without fields takes none.
+     * Returns the fields of the response, or `null` when the command has none.
+     */
+    "endpoint.invoke": { params: EndpointInvokeParams; result: AttributeValue | null };
+    "endpoint.setName": { params: EndpointSetNameParams; result: null };
+    "endpoint.setRoom": { params: EndpointSetRoomParams; result: null };
 
     "room.list": { params: NoParams; result: readonly RoomState[] };
     "room.get": { params: RoomGetParams; result: RoomState };

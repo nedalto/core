@@ -1,9 +1,9 @@
 import * as v from "valibot";
 
 import { ValidationError } from "../common/errors.ts";
-import { isRoomId, type RoomId } from "../common/ids.ts";
+import { type EndpointId, isEndpointId, isNodeId, isRoomId, type NodeId, type RoomId } from "../common/ids.ts";
+import { NAME_MAX_BYTES } from "../common/names.ts";
 
-const NAME_MAX_BYTES = 32;
 const utf8 = new TextEncoder();
 
 // The message of an issue that has none of its own. valibot 1.5.0 calls it before it adds the key to the path, so it
@@ -31,6 +31,10 @@ export function parseOrThrow<TSchema extends v.GenericSchema>(schema: TSchema, i
         issues: result.issues.map((issue) => ({ path: v.getDotPath(issue), message: issue.message })),
     });
 }
+
+export const nodeIdSchema = v.custom<NodeId>(isNodeId, "must be a node id");
+
+export const endpointIdSchema = v.custom<EndpointId>(isEndpointId, "must be an endpoint id");
 
 export const roomIdSchema = v.custom<RoomId>(isRoomId, "must be a room id");
 

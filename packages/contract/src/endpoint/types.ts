@@ -49,3 +49,9 @@ export interface EndpointShape {
     readonly deviceType: number;
     readonly clusters: readonly ClusterState[];
 }
+
+/**
+ * What a client sees of an endpoint: what is stored joined with what the Matter network knows.
+ * `number` is how Matter names the endpoint inside a value, such as an entry of a Binding.
+ */
+export type EndpointState = EndpointRecord & EndpointShape;

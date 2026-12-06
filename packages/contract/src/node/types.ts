@@ -7,8 +7,17 @@ export interface NodeRecord {
     readonly id: NodeId;
 }
 
-/** How the hub stands with a node now. Only `connected` means that its data is up to date. */
+/**
+ * How the hub stands with a node now. Only `connected` means that its data is up to date.
+ * See `docs/protocol.md` for what each value means to a client.
+ */
 export type NodeConnection = "connected" | "disconnected" | "reconnecting" | "waiting-for-discovery";
+
+/** What a client sees of a node: what is stored joined with how the hub stands with it. */
+export interface NodeState {
+    readonly id: NodeId;
+    readonly connection: NodeConnection;
+}
 
 /** What a node reports about itself, from its Basic Information cluster. */
 export interface NodeInfo {
@@ -16,7 +25,7 @@ export interface NodeInfo {
 
     /**
      * The Matter node id, an unsigned 64-bit integer, in the form of any integer on the wire, so that it compares with
-     * a node id inside a value, such as an ACL subject.
+     * a node id inside a value, such as the node of an entry of a Binding.
      * See `docs/decisions/0004-integers-and-bytes-of-device-values.md`.
      */
     readonly matterId: number | TaggedInteger;
