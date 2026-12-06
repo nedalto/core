@@ -25,6 +25,7 @@ import {
     CommandNotFoundError,
     EndpointUnreachableError,
     InteractionRejectedError,
+    type InteractionTarget,
 } from "@nedalto/contract/endpoint/errors.ts";
 import {
     CommissioningFailedError,
@@ -103,12 +104,14 @@ export function classifyDecommissioningError(nodeId: NodeId, error: unknown): Ap
 }
 
 /**
- * The contract error for what the SDK threw while reading, writing or invoking, which keeps it as the `cause`.
+ * The contract error for what the SDK threw while reading, writing or invoking `target`, which keeps it as the
+ * `cause`.
  * `timedOut` says whether the request ran out of time.
  */
 export function classifyInteractionError(
     endpointId: EndpointId,
     clusterId: number,
+    target: InteractionTarget,
     error: unknown,
     timedOut: boolean,
 ): AppError {
@@ -118,7 +121,7 @@ export function classifyInteractionError(
     if (reason !== undefined) {
         return new EndpointUnreachableError(endpointId, reason, error);
     }
-    return new IntegrationError("Interaction failed", { cause: error, data: { endpointId, clusterId } });
+    return new IntegrationError("Interaction failed", { cause: error, data: { endpointId, clusterId, ...target } });
 }
 
 // @matter/protocol 0.18.0: a device answers a request on a path it does not serve with the status of the first

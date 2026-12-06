@@ -11,6 +11,7 @@ import {
     AttributeNotFoundError,
     CommandNotFoundError,
     EndpointNotFoundError,
+    type InteractionTarget,
 } from "@nedalto/contract/endpoint/errors.ts";
 import type { EndpointGateway } from "@nedalto/contract/endpoint/ports.ts";
 import type { AttributeState, AttributeValue, ClusterState, EndpointShape } from "@nedalto/contract/endpoint/types.ts";
@@ -80,6 +81,7 @@ export class MatterEndpointGateway implements EndpointGateway {
         const outcome = await this.#limited(
             endpointId,
             clusterId,
+            { attributeId },
             async (limits): Promise<AttributeOutcome | undefined> => {
                 for await (const chunk of peer.interaction.read({ ...request, ...limits })) {
                     for await (const report of chunk) {
@@ -96,7 +98,7 @@ export class MatterEndpointGateway implements EndpointGateway {
         );
         if (outcome === undefined) {
             throw new IntegrationError("The device answered without reporting the attribute", {
-                data: { endpointId, clusterId },
+                data: { endpointId, clusterId, attributeId },
             });
         }
         if ("status" in outcome) {
@@ -122,8 +124,11 @@ export class MatterEndpointGateway implements EndpointGateway {
         const { fabricIndexOnPeer } = peer.state.commissioning;
         const request = writeRequest(endpoint.number, cluster, attribute, value, fabricIndexOnPeer);
 
-        const statuses: WriteResult.AttributeStatus[] = await this.#limited(endpointId, clusterId, (limits) =>
-            peer.interaction.write({ ...request, ...limits }),
+        const statuses: WriteResult.AttributeStatus[] = await this.#limited(
+            endpointId,
+            clusterId,
+            { attributeId },
+            (limits) => peer.interaction.write({ ...request, ...limits }),
         );
         const refused = statuses.find(({ status }) => status !== Status.Success);
         if (refused !== undefined) {
@@ -154,7 +159,7 @@ export class MatterEndpointGateway implements EndpointGateway {
         // taken for one of the SDK.
         let refused: ResultStatus | undefined;
         let response: unknown;
-        await this.#limited(endpointId, clusterId, async (limits) => {
+        await this.#limited(endpointId, clusterId, { commandId }, async (limits) => {
             for await (const chunk of peer.interaction.invoke({ ...request, ...limits })) {
                 for (const result of chunk) {
                     if (result.kind === "cmd-status" && result.status !== Status.Success) {
@@ -240,12 +245,17 @@ export class MatterEndpointGateway implements EndpointGateway {
     // Only the abort of this request tells that it timed out, which @matter/main 0.18.0 throws in several shapes. The
     // abort comes 5 s after the limit, which leaves time to answer to a sleeping device that wakes at the end of its
     // wait; at the limit itself, it would fire first and the device would never fail as asleep (ADR 0003).
-    async #limited<T>(endpointId: EndpointId, clusterId: number, run: (limits: Limited) => Promise<T>): Promise<T> {
+    async #limited<T>(
+        endpointId: EndpointId,
+        clusterId: number,
+        target: InteractionTarget,
+        run: (limits: Limited) => Promise<T>,
+    ): Promise<T> {
         const abort = AbortSignal.timeout(this.#limit + Seconds(5));
         try {
             return await run({ abort, icdAwaitTimeout: this.#limit });
         } catch (error) {
-            throw classifyInteractionError(endpointId, clusterId, error, abort.aborted);
+            throw classifyInteractionError(endpointId, clusterId, target, error, abort.aborted);
         }
     }
 

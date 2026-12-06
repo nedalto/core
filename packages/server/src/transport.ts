@@ -14,8 +14,7 @@ import { HandshakeCloseCode, SCHEMA_VERSION, SUBPROTOCOL } from "@nedalto/contra
 import { Dispatcher } from "./dispatcher.ts";
 import { errorResponse, parseClientMessage, toJsonRpcError } from "./json-rpc.ts";
 import { type HandlerTable, SUBSCRIBE_METHOD } from "./methods.ts";
-import { Subscriptions } from "./subscriptions.ts";
-import type { RoomView } from "./views/room.ts";
+import { Subscriptions, type SubscriptionsDeps } from "./subscriptions.ts";
 
 /** Where clients reach the hub. */
 export interface Transport extends Lifecycle {
@@ -23,10 +22,8 @@ export interface Transport extends Lifecycle {
     readonly port: number;
 }
 
-export interface WebSocketTransportDeps {
-    readonly logger: Logger;
+export interface WebSocketTransportDeps extends SubscriptionsDeps {
     readonly bus: ClientEventBus;
-    readonly roomView: RoomView;
 
     /** The handler of every method but `hub.subscribe`. */
     readonly handlers: HandlerTable;
@@ -91,13 +88,16 @@ export class WebSocketTransport implements Transport {
     readonly #awaitingPong = new WeakSet<WebSocket>();
     #open: Open | undefined;
 
-    constructor({ logger, bus, roomView, handlers }: WebSocketTransportDeps, options: WebSocketTransportOptions) {
+    constructor(
+        { logger, bus, nodeView, endpointView, roomView, handlers }: WebSocketTransportDeps,
+        options: WebSocketTransportOptions,
+    ) {
         this.#logger = logger;
         this.#bus = bus;
         this.#host = options.host;
         this.#port = options.port;
         this.#tokenDigest = digest(options.authToken);
-        this.#subscriptions = new Subscriptions({ logger, roomView });
+        this.#subscriptions = new Subscriptions({ logger, nodeView, endpointView, roomView });
         this.#dispatcher = new Dispatcher(logger, handlers);
     }
 

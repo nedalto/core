@@ -1,5 +1,7 @@
 import type { EventBus } from "./common/bus.ts";
-import type { RoomId } from "./common/ids.ts";
+import type { EndpointId, NodeId, RoomId } from "./common/ids.ts";
+import type { EndpointState } from "./endpoint/types.ts";
+import type { NodeState } from "./node/types.ts";
 import type { RoomState } from "./room/types.ts";
 
 /**
@@ -8,6 +10,33 @@ import type { RoomState } from "./room/types.ts";
  * `timestamp` is when the hub emitted the event, by its own clock, in milliseconds since the Unix epoch.
  */
 export interface ClientEventMap {
+    /** A node was commissioned, with its endpoints. */
+    "node:added": {
+        readonly node: NodeState;
+        readonly endpoints: readonly EndpointState[];
+        readonly timestamp: number;
+    };
+
+    /** A node was removed, and with it its endpoints. */
+    "node:removed": {
+        readonly nodeId: NodeId;
+        readonly timestamp: number;
+    };
+
+    /** An endpoint was renamed. */
+    "endpoint:renamed": {
+        readonly endpointId: EndpointId;
+        readonly name: string;
+        readonly timestamp: number;
+    };
+
+    /** An endpoint was assigned to a room, or taken out of its room with `null`. */
+    "endpoint:room-changed": {
+        readonly endpointId: EndpointId;
+        readonly roomId: RoomId | null;
+        readonly timestamp: number;
+    };
+
     /** A room was created. */
     "room:added": {
         readonly room: RoomState;
@@ -21,7 +50,7 @@ export interface ClientEventMap {
         readonly timestamp: number;
     };
 
-    /** A room was removed. */
+    /** A room was removed, and with it the assignment of the endpoints that were in it. */
     "room:removed": {
         readonly roomId: RoomId;
         readonly timestamp: number;
@@ -32,6 +61,10 @@ export type ClientEventBus = EventBus<ClientEventMap>;
 
 // The keys are checked against the map, so an event left out or misspelled does not compile.
 const eventFlags = {
+    "node:added": true,
+    "node:removed": true,
+    "endpoint:renamed": true,
+    "endpoint:room-changed": true,
     "room:added": true,
     "room:renamed": true,
     "room:removed": true,

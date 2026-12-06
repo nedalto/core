@@ -7,21 +7,29 @@ import type { MethodMap } from "@nedalto/contract/server/types.ts";
 
 import { errorResponse, logRequestFailure, notification, successResponse, toJsonRpcError } from "./json-rpc.ts";
 import type { SUBSCRIBE_METHOD } from "./methods.ts";
+import type { EndpointView } from "./views/endpoint.ts";
+import type { NodeView } from "./views/node.ts";
 import type { RoomView } from "./views/room.ts";
 
 export interface SubscriptionsDeps {
     readonly logger: Logger;
+    readonly nodeView: NodeView;
+    readonly endpointView: EndpointView;
     readonly roomView: RoomView;
 }
 
 /** The connections that receive every client event. */
 export class Subscriptions {
     readonly #logger: Logger;
+    readonly #nodeView: NodeView;
+    readonly #endpointView: EndpointView;
     readonly #roomView: RoomView;
     readonly #subscribers = new Set<WebSocket>();
 
-    constructor({ logger, roomView }: SubscriptionsDeps) {
+    constructor({ logger, nodeView, endpointView, roomView }: SubscriptionsDeps) {
         this.#logger = logger;
+        this.#nodeView = nodeView;
+        this.#endpointView = endpointView;
         this.#roomView = roomView;
     }
 
@@ -29,7 +37,11 @@ export class Subscriptions {
     subscribe(ws: WebSocket, request: JsonRpcRequest): void {
         try {
             validateSubscribeParams(request.params);
-            const snapshot: MethodMap[typeof SUBSCRIBE_METHOD]["result"] = { rooms: this.#roomView.list() };
+            const snapshot: MethodMap[typeof SUBSCRIBE_METHOD]["result"] = {
+                nodes: this.#nodeView.list(),
+                endpoints: this.#endpointView.list(),
+                rooms: this.#roomView.list(),
+            };
             ws.send(JSON.stringify(successResponse(request.id, snapshot)));
             this.#subscribers.add(ws);
         } catch (error) {

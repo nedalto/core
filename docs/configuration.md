@@ -56,6 +56,7 @@ Do not expose the hub to the internet, even behind TLS; to reach it from outside
 | `maxFiles`    | `5`      | An integer of at least 1.                                                   |
 
 `level` is the minimum severity written.
+Of the requests that fail, the log has at `error` the unexpected ones, at `warn` those that the hub could not classify, and at `info` the others that the SDK or a device failed, unless their response says all there is ([ADR 0006](decisions/0006-error-model.md)).
 `maxFileSize` is the size at which the current log file rotates, and `K`, `M` and `G` are powers of 1024.
 `maxFiles` is how many rotated files are kept besides the current one.
 

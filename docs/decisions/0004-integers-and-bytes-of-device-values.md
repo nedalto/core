@@ -29,7 +29,7 @@ A value is plain JSON, inside the hub as on the wire:
 
 The same form holds for everything that crosses the wire: `NodeInfo.matterId` and the `data` of errors are `WireValue` too.
 
-`packages/matter/src/normalize.ts` converts in both directions, at any depth, by the value and in one place.
+`packages/matter/src/normalize.ts` converts in both directions, at every level, by the value and in one place.
 From the SDK, `normalizeValue` turns a `bigint` into a `number` or an `$integer`, a `Uint8Array` into `$bytes`, and structs into plain objects without the fields the device left out.
 A `number` from the SDK is kept as it is, also outside the safe range, where it is already a double that a tag would not make exact.
 NaN and the infinities become `null`, the closest meaning, and what `JSON.stringify` writes for them.
@@ -38,8 +38,10 @@ Towards the SDK, `denormalizeValue` turns the value of a write and the arguments
 - An `$integer` becomes a `number` in the safe range and a `bigint` outside it; a tag within the safe range is accepted, so a typed client can always tag its 64-bit fields.
 - `$bytes` becomes a `Uint8Array`.
 - A tag is an object with that single key and a canonical decimal of at most 20 digits, or an even number of lowercase hex digits (`packages/contract/src/common/wire.ts`); any other object with a key that starts with `$` is a `ValidationError`.
-- NaN and the infinities are a `ValidationError`: JSON cannot carry them, but code in the hub can, and the SDK would send NaN, which passes its range check (`validateBoundaries` in `TlvNumber.js`).
+- NaN and the infinities are a `ValidationError`: JSON has neither, but `JSON.parse` reads a number too large for a double, such as `1e400`, as an infinity, and code in the hub can produce NaN, which the SDK would send, as it passes its range check (`validateBoundaries` in `TlvNumber.js`).
 - A string that is not well-formed Unicode is a `ValidationError`: Matter carries text as UTF-8, which has no form for a lone surrogate, and the SDK would send U+FFFD in its place.
+- A value nested more than 32 levels deep, counting each array and object, tags included, is a `ValidationError`, as no field takes it: none of Matter 1.6.1 nests more than 6 (@matter/model 0.18.0).
+  Without the limit, a value deep enough would overflow the stack of the hub, which a client would see as an `INTERNAL_ERROR`: in Node 26.14, `JSON.parse` reads half a million levels within a message of 1 MiB, and the conversion recurses on each one.
 
 Whether a value fits its field is checked by type when the request is built, in `packages/matter/src/request.ts`; the conversion goes by the value, and rejects only what no field takes.
 The schemas of the SDK check the type and the range of each field (on a write, `request.ts` runs that check, as `Write()` does not), and `request.ts` rejects with a `ValidationError` what they let through:
@@ -69,7 +71,7 @@ The schemas of the SDK check the type and the range of each field (on a write, `
 ## Consequences
 
 Values have a single form on the bus, in the log, on the wire and in whatever is stored, and two values compare by their structure.
-Clients handle the two tags, which `docs/protocol.md` will describe with the server.
+Clients handle the two tags, as [the protocol](../protocol.md#values) describes.
 Sorting or arithmetic with an integer outside the safe range needs `BigInt(value.$integer)`.
 A client can still receive an untagged number outside the safe range, and it is a double.
 

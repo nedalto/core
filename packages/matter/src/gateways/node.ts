@@ -14,6 +14,7 @@ import { ManualPairingCodeCodec, type QrCodeData, QrPairingCodeCodec } from "@ma
 
 import { InternalError, ValidationError } from "@nedalto/contract/common/errors.ts";
 import { type NodeId, parseNodeId } from "@nedalto/contract/common/ids.ts";
+import { NAME_MAX_BYTES } from "@nedalto/contract/common/names.ts";
 import type { DeviceEventBus } from "@nedalto/contract/device-events.ts";
 import type { DeviceEndpoint } from "@nedalto/contract/endpoint/types.ts";
 import type { Logger } from "@nedalto/contract/logger/ports.ts";
@@ -26,6 +27,7 @@ import { classifyCommissioningError, classifyDecommissioningError } from "../cla
 import { normalizeInteger } from "../normalize.ts";
 
 const QR_PREFIX = "MT:";
+const utf8 = new TextEncoder();
 
 const invalidSetupCode = (message: string, cause?: unknown): ValidationError =>
     new ValidationError(`Setup code ${message}`, {
@@ -49,11 +51,23 @@ export function toNodeConnection(state: NodeConnectionState): NodeConnection {
     }
 }
 
+/**
+ * `label` cut to the `NAME_MAX_BYTES` bytes of UTF-8 that a name holds, and without white space at its end, which the
+ * cut can leave.
+ * A label holds no more (Matter Core 1.6.1 §7.19.2.40 counts a character string in octets of UTF-8, and NodeLabel
+ * holds at most 32 in @matter/model 0.18.0), but a device can report a longer one: @matter/types 0.18.0 counts a
+ * string in UTF-16 units, and checks the limit of one it decodes only when it cuts it at a U+001F (`TlvString.js`).
+ */
+export const fitLabel = (label: string): string =>
+    // `encodeInto` writes only whole code points. Replace with `Bytes.truncateUtf8` with the update to
+    // @matter/general 0.18.1, which adds it.
+    label.slice(0, utf8.encodeInto(label, new Uint8Array(NAME_MAX_BYTES)).read).trimEnd();
+
 const nonBlank = (value: string | undefined): string | undefined => value?.trim() || undefined;
 
-// The name of the nearest endpoint, from `endpoint` up, whose Bridged Device Basic Information gives one, so that the
+// The label of the nearest endpoint, from `endpoint` up, whose Bridged Device Basic Information gives one, so that the
 // outlets of a bridged power strip take the name of the strip; otherwise that of the node.
-function defaultName(peer: ClientNode, endpoint: Endpoint): string {
+function labelOf(peer: ClientNode, endpoint: Endpoint): string {
     for (
         let current: Endpoint | undefined = endpoint;
         current !== undefined && current !== peer;
@@ -70,6 +84,9 @@ function defaultName(peer: ClientNode, endpoint: Endpoint): string {
     const basic = peer.stateOf(BasicInformationClient);
     return nonBlank(basic.nodeLabel) ?? nonBlank(basic.productName) ?? "Matter Device";
 }
+
+// The name that the hub gives the endpoint, until a client renames it.
+const defaultName = (peer: ClientNode, endpoint: Endpoint): string => fitLabel(labelOf(peer, endpoint));
 
 interface ObservedPeer {
     readonly observers: ObserverGroup;

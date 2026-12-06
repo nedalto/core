@@ -1,4 +1,4 @@
-import { AppError, type InternalError, ValidationError } from "@nedalto/contract/common/errors.ts";
+import { AppError, IntegrationError, type InternalError, ValidationError } from "@nedalto/contract/common/errors.ts";
 import type { Logger } from "@nedalto/contract/logger/ports.ts";
 import {
     type JsonRpcError,
@@ -92,12 +92,28 @@ export function parseClientMessage(text: string): ParseOutcome {
     return { request: message };
 }
 
+// @matter/general 0.18.0: `MatterError` leaves `name` as "Error", so it is the class that says which error it is.
+const describeCause = (cause: unknown): string =>
+    cause instanceof Error ? `${cause.constructor.name}: ${cause.message}` : String(cause);
+
 /**
- * Writes the failure of a request if it is unexpected: an error that is not an `AppError`, or an `InternalError`.
+ * Writes the failure of a request at the level that says what failed, unless its response says all there is.
+ * The params of the request are not for this line: they can hold secrets, such as a setup code.
  * See `docs/decisions/0006-error-model.md`.
  */
 export function logRequestFailure(logger: Logger, method: string, error: unknown): void {
     if (!(error instanceof AppError) || error.code === "INTERNAL_ERROR") {
         logger.error("handler failed unexpectedly", method, error);
+    } else if (error.constructor === IntegrationError) {
+        logger.warn("request failed", method, error);
+    } else if (error.code === "INTEGRATION_ERROR" || (error.code !== "VALIDATION_ERROR" && error.cause !== undefined)) {
+        logger.info(
+            "request failed",
+            method,
+            error.code,
+            error.message,
+            ...(error.data === undefined ? [] : [error.data]),
+            ...(error.cause === undefined ? [] : ["cause:", describeCause(error.cause)]),
+        );
     }
 }

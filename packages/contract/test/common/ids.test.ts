@@ -1,7 +1,16 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { isRoomId, parseEndpointId, parseNodeId, toEndpointId, toNodeId, toRoomId } from "../../src/common/ids.ts";
+import {
+    isEndpointId,
+    isNodeId,
+    isRoomId,
+    parseEndpointId,
+    parseNodeId,
+    toEndpointId,
+    toNodeId,
+    toRoomId,
+} from "../../src/common/ids.ts";
 
 // Both ends of the uint64 range.
 const MATTER_IDS = [0n, 2n ** 64n - 1n];
@@ -37,6 +46,66 @@ describe("parseEndpointId", () => {
     test("returns the Matter node id and the number the endpoint id was made from", () => {
         for (const matterId of MATTER_IDS) {
             assert.deepEqual(parseEndpointId(toEndpointId(toNodeId(matterId), 65534)), { matterId, number: 65534 });
+        }
+    });
+});
+
+describe("isNodeId", () => {
+    test("accepts 16 lowercase hex digits across the uint64 range, as toNodeId writes them", () => {
+        for (const matterId of MATTER_IDS) {
+            assert.equal(isNodeId(toNodeId(matterId)), true, String(matterId));
+        }
+    });
+
+    test("rejects another width, uppercase, a prefix and what is not a string", () => {
+        for (const value of [
+            "",
+            "a",
+            "00000000000000a",
+            "0000000000000000a",
+            "000000000000000A",
+            "0x000000000000000a",
+            " 000000000000000a",
+            "000000000000000g",
+            10,
+            10n,
+            null,
+        ]) {
+            assert.equal(isNodeId(value), false, String(value));
+        }
+    });
+});
+
+describe("isEndpointId", () => {
+    test("accepts the numbers from 1 to 0xfffe across the uint64 range, as toEndpointId writes them", () => {
+        for (const matterId of MATTER_IDS) {
+            for (const number of [1, 65534]) {
+                const endpointId = toEndpointId(toNodeId(matterId), number);
+                assert.equal(isEndpointId(endpointId), true, endpointId);
+            }
+        }
+    });
+
+    test("rejects endpoint 0, a number above 0xfffe, another form of the number or the node, and what is not a string", () => {
+        for (const value of [
+            "000000000000000a-0",
+            "000000000000000a-65535",
+            "000000000000000a-99999",
+            "000000000000000a-100000",
+            "000000000000000a-02",
+            "000000000000000a-+2",
+            "000000000000000a-2.0",
+            "000000000000000a-2 ",
+            "000000000000000a-",
+            "000000000000000a2",
+            "000000000000000a:2",
+            "000000000000000A-2",
+            "00000000000000a-2",
+            "000000000000000a",
+            2,
+            null,
+        ]) {
+            assert.equal(isEndpointId(value), false, String(value));
         }
     });
 });

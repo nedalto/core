@@ -25,7 +25,10 @@ Rooms have no Matter counterpart.
   A string compares with `===` and keys a `Map`, which an endpoint's pair of values does not.
   Hex matches how Matter and its SDK write node ids, the fixed width makes the separator unambiguous, and `-`, unlike `:`, does not turn the id into a URL scheme.
 
-- Each id has one canonical form, the one `ids.ts` writes, and the API accepts no other, so an entity is always named by the same string: a `RoomId` has no sign and no leading zero, and is at most 2^63 − 1, the largest rowid SQLite gives (`isRoomId`).
+- Each id has one canonical form, the one `ids.ts` writes, and the API accepts no other, so an entity is always named by the same string.
+  A `NodeId` keeps its 16 digits, leading zeros included, all lowercase (`isNodeId`).
+  An `EndpointId` has a number without leading zero from 1 to 65534: Matter numbers endpoints up to 0xFFFE, and 0 is the root of the node, which the hub does not expose (`isEndpointId`).
+  A `RoomId` has no sign and no leading zero, and is at most 2^63 − 1, the largest rowid SQLite gives (`isRoomId`).
 - Clients get the same strings.
   A node id can go beyond 2^53, which a JSON number does not carry exactly ([0004](0004-integers-and-bytes-of-device-values.md)), and as strings the three ids take one form on the wire as in the code.
 
