@@ -9,7 +9,7 @@ import { DescriptorServer } from "@matter/main/behaviors/descriptor";
 import { MessagesServer } from "@matter/main/behaviors/messages";
 import { OnOffServer } from "@matter/main/behaviors/on-off";
 import { ConcentrationMeasurement } from "@matter/main/clusters/concentration-measurement";
-import type { Messages } from "@matter/main/clusters/messages";
+import { Messages } from "@matter/main/clusters/messages";
 import { OnOffLightDevice } from "@matter/main/devices/on-off-light";
 import { OnOffPlugInUnitDevice } from "@matter/main/devices/on-off-plug-in-unit";
 import { BridgedNodeEndpoint } from "@matter/main/endpoints/bridged-node";
@@ -103,7 +103,16 @@ class RecordingMessagesServer extends MessagesServer {
         const { messageId, priority, messageControl, startTime, duration, messageText, responses } = request;
         this.state.messages = [
             ...this.state.messages,
-            { messageId, priority, messageControl, startTime, duration, messageText, responses, fabricIndex },
+            new Messages.Message({
+                messageId,
+                priority,
+                messageControl,
+                startTime,
+                duration,
+                messageText,
+                responses,
+                fabricIndex,
+            }),
         ];
     }
 }
