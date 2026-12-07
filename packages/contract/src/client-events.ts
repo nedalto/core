@@ -1,16 +1,18 @@
 import type { EventBus } from "./common/bus.ts";
 import type { EndpointId, NodeId, RoomId } from "./common/ids.ts";
-import type { EndpointState } from "./endpoint/types.ts";
-import type { NodeState } from "./node/types.ts";
+import type { AttributeValue, EndpointState } from "./endpoint/types.ts";
+import type { NodeConnection, NodeState } from "./node/types.ts";
 import type { RoomState } from "./room/types.ts";
 
 /**
  * What clients receive: the transport sends each event to the connections that subscribed.
+ * Only the server emits them, and only about what the database of the hub holds; see
+ * `docs/decisions/0007-device-notices-and-client-events-on-one-bus.md`.
  * Names follow `<subject>:<verb-past-tense>`.
  * `timestamp` is when the hub emitted the event, by its own clock, in milliseconds since the Unix epoch.
  */
 export interface ClientEventMap {
-    /** A node was commissioned, with its endpoints. */
+    /** A node joined the hub with its endpoints: commissioned, or found in the Matter storage as the hub started. */
     "node:added": {
         readonly node: NodeState;
         readonly endpoints: readonly EndpointState[];
@@ -20,6 +22,43 @@ export interface ClientEventMap {
     /** A node was removed, and with it its endpoints. */
     "node:removed": {
         readonly nodeId: NodeId;
+        readonly timestamp: number;
+    };
+
+    /** The connection of the node took a new value, on each change and as it is. */
+    "node:connection-changed": {
+        readonly nodeId: NodeId;
+        readonly connection: NodeConnection;
+        readonly timestamp: number;
+    };
+
+    /** A node that was already in the hub gained an endpoint. */
+    "endpoint:added": {
+        readonly endpoint: EndpointState;
+        readonly timestamp: number;
+    };
+
+    /** A node that stays in the hub lost an endpoint, and the endpoint its name and room. */
+    "endpoint:removed": {
+        readonly endpointId: EndpointId;
+        readonly timestamp: number;
+    };
+
+    /** An attribute of the endpoint took a new value. */
+    "endpoint:attribute-changed": {
+        readonly endpointId: EndpointId;
+        readonly clusterId: number;
+        readonly attributeId: number;
+        readonly value: AttributeValue;
+        readonly timestamp: number;
+    };
+
+    /**
+     * The device of the endpoint gave it other clusters, attributes or accepted commands, or another device type, as an
+     * update of its firmware may do: `endpoint` is all of it, which takes the place of what the client has.
+     */
+    "endpoint:shape-changed": {
+        readonly endpoint: EndpointState;
         readonly timestamp: number;
     };
 
@@ -63,6 +102,11 @@ export type ClientEventBus = EventBus<ClientEventMap>;
 const eventFlags = {
     "node:added": true,
     "node:removed": true,
+    "node:connection-changed": true,
+    "endpoint:added": true,
+    "endpoint:removed": true,
+    "endpoint:attribute-changed": true,
+    "endpoint:shape-changed": true,
     "endpoint:renamed": true,
     "endpoint:room-changed": true,
     "room:added": true,

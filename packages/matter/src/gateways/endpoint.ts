@@ -1,6 +1,15 @@
 import "../sdk-config.ts";
 import { type Duration, ObserverGroup, Seconds } from "@matter/main";
-import { ChangeNotificationService, ClientNode, ClusterBehavior, type ServerNode } from "@matter/main/node";
+import { DescriptorClient } from "@matter/main/behaviors/descriptor";
+import { DeviceClassification } from "@matter/main/model";
+import {
+    ChangeNotificationService,
+    ClientNode,
+    ClusterBehavior,
+    type Endpoint,
+    EndpointType,
+    type ServerNode,
+} from "@matter/main/node";
 import type { ClientRequest, ResultStatus, WriteResult } from "@matter/main/protocol";
 import { AttributeId, ClusterId, CommandId, Status } from "@matter/main/types";
 
@@ -43,7 +52,30 @@ function assertAddressable(clusterId: number, element: { path: "attributeId" | "
     }
 }
 
-/** The `EndpointGateway` over the peers of the controller node, which reports changes of attributes on `bus`. */
+// @matter/node 0.18.0 (`ClientStructure`): an endpoint takes the first application device type of the list it reports
+// that the SDK knows; with none, it keeps the type it had, or takes the first of the list if it had none. The SDK sets
+// it only after it reports the change of the list, so this works it out the same way from the list and the old type.
+// An endpoint that a list of parts names before any of its data arrives has no Descriptor: it keeps the unknown type.
+function deviceTypeOf(peer: ClientNode, endpoint: Endpoint): number {
+    let deviceType = endpoint.type.deviceType;
+    for (const entry of endpoint.maybeStateOf(DescriptorClient)?.deviceTypeList ?? []) {
+        const model = peer.matter.deviceTypes(entry.deviceType);
+        const isApplication = model !== undefined && DeviceClassification.isApplication(model.classification);
+        if (deviceType !== EndpointType.UNKNOWN_DEVICE_TYPE && !isApplication) {
+            continue;
+        }
+        deviceType = entry.deviceType;
+        if (isApplication) {
+            break;
+        }
+    }
+    return deviceType;
+}
+
+/**
+ * The `EndpointGateway` over the peers of the controller node, which reports on `bus` the changes of attributes, and of
+ * the device type of an endpoint.
+ */
 export class MatterEndpointGateway implements EndpointGateway {
     readonly #bus: DeviceEventBus;
     readonly #controller: ServerNode;
@@ -65,7 +97,7 @@ export class MatterEndpointGateway implements EndpointGateway {
         });
     }
 
-    /** Stops reporting the changes of attributes. */
+    /** Stops reporting the changes of attributes and of device types. */
     close(): void {
         this.#observers.close();
     }
@@ -201,7 +233,7 @@ export class MatterEndpointGateway implements EndpointGateway {
         return {
             // The root of the node is not exposed, so what hangs from it has no parent to name.
             parentId: parent === undefined || parent === peer ? null : endpointIdOf(nodeId, parent),
-            deviceType: endpoint.type.deviceType,
+            deviceType: deviceTypeOf(peer, endpoint),
             clusters,
         };
     }
@@ -239,6 +271,11 @@ export class MatterEndpointGateway implements EndpointGateway {
                     value: normalizeValue(value),
                 });
             }
+        }
+        // @matter/node 0.18.0: the SDK changes the device type of the endpoint with no change of its lifecycle, so the
+        // node gateway does not report it as a change of the shape.
+        if (behavior.cluster.id === DescriptorClient.cluster.id && (properties?.includes("deviceTypeList") ?? true)) {
+            this.#bus.emit("$endpoint:shape-changed", { endpointId });
         }
     }
 

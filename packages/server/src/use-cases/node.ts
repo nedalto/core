@@ -2,7 +2,7 @@ import type { ClientEventBus } from "@nedalto/contract/client-events.ts";
 import type { NodeId } from "@nedalto/contract/common/ids.ts";
 import type { Transactor } from "@nedalto/contract/database/ports.ts";
 import type { EndpointRepository } from "@nedalto/contract/endpoint/ports.ts";
-import type { EndpointRecord } from "@nedalto/contract/endpoint/types.ts";
+import type { DeviceEndpoint, EndpointRecord } from "@nedalto/contract/endpoint/types.ts";
 import type { Logger } from "@nedalto/contract/logger/ports.ts";
 import { NodeNotFoundError } from "@nedalto/contract/node/errors.ts";
 import type { NodeGateway, NodeRepository } from "@nedalto/contract/node/ports.ts";
@@ -15,8 +15,8 @@ export interface NodeUseCaseDeps {
     readonly nodeRepository: NodeRepository;
     readonly endpointRepository: EndpointRepository;
     readonly nodeGateway: NodeGateway;
-    readonly endpointView: EndpointView;
     readonly bus: ClientEventBus;
+    readonly endpointView: EndpointView;
 }
 
 /** Joins devices to the fabric and takes them out of it, stores their nodes and announces each change. */
@@ -26,8 +26,8 @@ export class NodeUseCase {
     readonly #nodeRepository: NodeRepository;
     readonly #endpointRepository: EndpointRepository;
     readonly #nodeGateway: NodeGateway;
-    readonly #endpointView: EndpointView;
     readonly #bus: ClientEventBus;
+    readonly #endpointView: EndpointView;
 
     constructor({
         logger,
@@ -35,16 +35,16 @@ export class NodeUseCase {
         nodeRepository,
         endpointRepository,
         nodeGateway,
-        endpointView,
         bus,
+        endpointView,
     }: NodeUseCaseDeps) {
         this.#logger = logger;
         this.#transactor = transactor;
         this.#nodeRepository = nodeRepository;
         this.#endpointRepository = endpointRepository;
         this.#nodeGateway = nodeGateway;
-        this.#endpointView = endpointView;
         this.#bus = bus;
+        this.#endpointView = endpointView;
     }
 
     /**
@@ -55,21 +55,22 @@ export class NodeUseCase {
         const { nodeId, endpoints } = await this.#nodeGateway.commission(setupCode);
         let records: EndpointRecord[];
         try {
-            records = this.#transactor.run(() => {
-                this.#nodeRepository.create(nodeId);
-                return endpoints.map((endpoint) => this.#endpointRepository.create(endpoint));
-            });
+            records = this.#store(nodeId, endpoints);
         } catch (error) {
             await this.#leaveFabric(nodeId);
             throw error;
         }
-        // No `await` from the write to the emit, so that no event about the node reaches a client before this one.
-        this.#bus.emit("node:added", {
-            node: { id: nodeId, connection: this.#nodeGateway.connectionOf(nodeId) },
-            endpoints: records.flatMap((record) => this.#endpointView.stateOf(record) ?? []),
-            timestamp: Date.now(),
-        });
+        this.#announce(nodeId, records);
         return nodeId;
+    }
+
+    /**
+     * Stores a node that the controller has and the database does not, with the endpoints the controller has, in one
+     * transaction, and emits `node:added`. A node whose structure the controller has not read yet is stored without
+     * endpoints, which come with the next change of its endpoints.
+     */
+    adopt(nodeId: NodeId): void {
+        this.#announce(nodeId, this.#store(nodeId, this.#nodeGateway.endpointsOf(nodeId) ?? []));
     }
 
     /**
@@ -91,7 +92,7 @@ export class NodeUseCase {
             this.#logger.notice("node has no peer, deleting it from the database only", id);
         }
         try {
-            this.#forget(id);
+            this.forget(id);
         } catch (error) {
             // Without the error: whoever answers the request logs it.
             this.#logger.warn(
@@ -102,9 +103,11 @@ export class NodeUseCase {
         }
     }
 
-    // Deletes the node with its endpoints and announces it, or does nothing if it is gone: once the device has left the
-    // fabric, whoever comes second to delete the node finds it deleted, which is no failure.
-    #forget(id: NodeId): void {
+    /**
+     * Deletes the node with its endpoints and emits `node:removed`, or does nothing if the node is not stored: once the
+     * device has left the fabric, whoever comes second to delete the node finds it deleted, which is no failure.
+     */
+    forget(id: NodeId): void {
         try {
             this.#nodeRepository.delete(id);
         } catch (error) {
@@ -114,6 +117,23 @@ export class NodeUseCase {
             throw error;
         }
         this.#bus.emit("node:removed", { nodeId: id, timestamp: Date.now() });
+    }
+
+    #store(nodeId: NodeId, endpoints: readonly DeviceEndpoint[]): EndpointRecord[] {
+        return this.#transactor.run(() => {
+            this.#nodeRepository.create(nodeId);
+            return endpoints.map((endpoint) => this.#endpointRepository.create(endpoint));
+        });
+    }
+
+    // Called right after `#store`, with no `await` in between, so that no event about the node reaches a client before
+    // this one.
+    #announce(nodeId: NodeId, records: readonly EndpointRecord[]): void {
+        this.#bus.emit("node:added", {
+            node: { id: nodeId, connection: this.#nodeGateway.connectionOf(nodeId) },
+            endpoints: records.flatMap((record) => this.#endpointView.stateOf(record) ?? []),
+            timestamp: Date.now(),
+        });
     }
 
     async #leaveFabric(nodeId: NodeId): Promise<void> {

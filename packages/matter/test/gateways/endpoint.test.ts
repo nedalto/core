@@ -2,17 +2,20 @@ import "../../src/sdk-config.ts";
 import assert from "node:assert/strict";
 import { describe, type TestContext, test } from "node:test";
 
-import { MockNetwork, Network, Seconds, Timestamp } from "@matter/main";
+import { type Environment, MockNetwork, Network, Seconds, Timestamp, VendorId } from "@matter/main";
 import { BindingServer } from "@matter/main/behaviors/binding";
 import { CarbonDioxideConcentrationMeasurementServer } from "@matter/main/behaviors/carbon-dioxide-concentration-measurement";
+import { DescriptorServer } from "@matter/main/behaviors/descriptor";
 import { MessagesServer } from "@matter/main/behaviors/messages";
 import { OnOffServer } from "@matter/main/behaviors/on-off";
 import { ConcentrationMeasurement } from "@matter/main/clusters/concentration-measurement";
 import type { Messages } from "@matter/main/clusters/messages";
 import { OnOffLightDevice } from "@matter/main/devices/on-off-light";
+import { OnOffPlugInUnitDevice } from "@matter/main/devices/on-off-plug-in-unit";
+import { BridgedNodeEndpoint } from "@matter/main/endpoints/bridged-node";
 import { EventModel } from "@matter/main/model";
-import { ChangeNotificationService, type ClientNode, Endpoint, type ServerNode } from "@matter/main/node";
-import { EventNumber, Priority, Status, StatusResponseError } from "@matter/main/types";
+import { ChangeNotificationService, type ClientNode, Endpoint, ServerNode } from "@matter/main/node";
+import { DeviceTypeId, EndpointNumber, EventNumber, Priority, Status, StatusResponseError } from "@matter/main/types";
 
 import { ValidationError } from "@nedalto/contract/common/errors.ts";
 import { type EndpointId, toEndpointId } from "@nedalto/contract/common/ids.ts";
@@ -28,6 +31,7 @@ import type { EndpointGateway } from "@nedalto/contract/endpoint/ports.ts";
 import { nodeIdOf } from "../../src/addressing.ts";
 import { MatterEndpointGateway } from "../../src/gateways/endpoint.ts";
 import { RecordingBus } from "../helpers/bus.ts";
+import { defer } from "../helpers/cleanup.ts";
 import { putToSleep, TestNetwork, untilConnected } from "../helpers/network.ts";
 
 const ON_OFF = 0x06;
@@ -47,6 +51,8 @@ const OCCUPIED_HEATING_SETPOINT = 0x12;
 const SETPOINT_RAISE_LOWER_COMMAND = 0x00;
 // A cluster of a manufacturer, which the light does not have.
 const VENDOR_CLUSTER = 0xfff1fc01;
+// A device type of a manufacturer, which the SDK does not know.
+const VENDOR_DEVICE_TYPE = 0xfff10001;
 // Ids that Matter cannot address: a cluster with a vendor prefix and a suffix that is not for a manufacturer,
 // an attribute above the range of a cluster, a command above 255.
 const UNADDRESSABLE_CLUSTER = 0x99999999;
@@ -179,6 +185,59 @@ function unplug(device: ServerNode): void {
     }
 }
 
+// A device on `environment` with an endpoint 1 of `type`, which lists `deviceTypes` if given, closed when the test
+// ends. @matter/node 0.18.0 keeps the state of a node in the storage of its environment, so a second one there is the
+// first started again with another firmware.
+async function startOn(
+    t: TestContext,
+    environment: Environment,
+    type: typeof OnOffLightDevice | typeof OnOffPlugInUnitDevice,
+    deviceTypes?: readonly number[],
+): Promise<ServerNode> {
+    const device = await ServerNode.create({
+        environment,
+        id: "device",
+        commissioning: { passcode: 20202021, discriminator: 3840 },
+        basicInformation: {
+            vendorName: "Nedalto Test",
+            vendorId: VendorId(0xfff1),
+            productName: "Test Device",
+            productId: 0x8000,
+        },
+    });
+    const descriptor = deviceTypes && {
+        deviceTypeList: deviceTypes.map((deviceType) => ({ deviceType: DeviceTypeId(deviceType), revision: 1 })),
+    };
+    await device.add(new Endpoint(type, { id: "device", number: 1, ...(descriptor && { descriptor }) }));
+    defer(t, () => device.close());
+    await device.start();
+    return device;
+}
+
+// What `describe` gives as the device type of endpoint 1 of a plug when the plug, started again as a light that lists
+// `deviceTypes` if given, reports the change of its list of device types.
+async function deviceTypeOnRestart(t: TestContext, deviceTypes?: readonly number[]): Promise<number> {
+    const network = new TestNetwork(t);
+    const environment = network.environment();
+    const plug = await startOn(t, environment, OnOffPlugInUnitDevice);
+    const started = await network.startController();
+    const { manualPairingCode } = plug.state.commissioning.pairingCodes;
+    const { nodeId } = await started.controller.node.commission(manualPairingCode);
+    await untilConnected(started, nodeId);
+    const endpointId = toEndpointId(nodeId, 1);
+    const reported = new Promise<number>((resolve) => {
+        started.bus.on("$endpoint:shape-changed", (change) => {
+            if (change.endpointId === endpointId) {
+                resolve(started.controller.endpoint.describe(endpointId).deviceType);
+            }
+        });
+    });
+    await plug.close();
+    // In @matter/main 0.18.0 a light has the same clusters as a plug, so only its list of device types changes.
+    await startOn(t, environment, OnOffLightDevice, deviceTypes);
+    return reported;
+}
+
 function serviceOf(endpoint: Endpoint): ChangeNotificationService {
     let root: Endpoint = endpoint;
     while (root.owner !== undefined) {
@@ -195,7 +254,10 @@ function reportChange(endpoint: Endpoint, behaviorId: string, properties?: strin
 }
 
 const attributeIdsOf = (bus: RecordingBus): unknown[] =>
-    bus.emitted.flatMap(({ payload }) => {
+    bus.emitted.flatMap(({ name, payload }) => {
+        if (name !== "$endpoint:attribute-changed") {
+            return [];
+        }
         assert.ok(typeof payload === "object" && payload !== null && "attributeId" in payload);
         return [payload.attributeId];
     });
@@ -705,6 +767,46 @@ describe("MatterEndpointGateway", () => {
         }
     });
 
+    test("describe gives the new device type of an endpoint as soon as its change is reported", async (t) => {
+        assert.equal(await deviceTypeOnRestart(t), OnOffLightDevice.deviceType);
+    });
+
+    test("describe gives the first application device type that the SDK knows in the list of an endpoint", async (t) => {
+        const deviceTypes = [BridgedNodeEndpoint.deviceType, VENDOR_DEVICE_TYPE, OnOffLightDevice.deviceType];
+
+        assert.equal(await deviceTypeOnRestart(t, deviceTypes), OnOffLightDevice.deviceType);
+    });
+
+    test("describe keeps the device type of an endpoint whose new list has no application device type", async (t) => {
+        const deviceTypes = [BridgedNodeEndpoint.deviceType];
+
+        assert.equal(await deviceTypeOnRestart(t, deviceTypes), OnOffPlugInUnitDevice.deviceType);
+    });
+
+    test("describe answers, with no clusters, for an endpoint that a list of parts names before any of its data", async (t) => {
+        const network = new TestNetwork(t);
+        const device = await startOn(t, network.environment(), OnOffLightDevice);
+        const started = await network.startController();
+        const { manualPairingCode } = device.state.commissioning.pairingCodes;
+        const { nodeId } = await started.controller.node.commission(manualPairingCode);
+        await untilConnected(started, nodeId);
+        const named = started.bus.next(
+            "$node:endpoints-changed",
+            () => (started.controller.node.endpointsOf(nodeId)?.length ?? 0) > 1,
+        );
+
+        // The root among its parts, and the light among its own, name an endpoint 9 that the device does not have.
+        await device.act((agent) => {
+            agent.get(DescriptorServer).state.partsList = [EndpointNumber(1), EndpointNumber(9)];
+        });
+        await device.parts.require("device").act((agent) => {
+            agent.get(DescriptorServer).state.partsList = [EndpointNumber(9)];
+        });
+        await named;
+
+        assert.deepEqual(started.controller.endpoint.describe(toEndpointId(nodeId, 9)).clusters, []);
+    });
+
     test("reports only the attributes with a value among the properties of a change", async (t) => {
         const network = new TestNetwork(t);
         const { manualCode } = await network.startDevice();
@@ -728,6 +830,28 @@ describe("MatterEndpointGateway", () => {
         reportChange(peer.endpoints.for(1), "descriptor");
 
         assert.deepEqual(new Set(attributeIdsOf(bus)), new Set(DESCRIPTOR_ATTRIBUTES_WITH_VALUE));
+    });
+
+    test("reports a change of the shape for a change of the descriptor that names its device types, or nothing", async (t) => {
+        const network = new TestNetwork(t);
+        const { manualCode } = await network.startDevice();
+        const peer = await network.peer(manualCode);
+        const bus = new RecordingBus();
+        gatewayOver(t, peer, bus);
+        const light = peer.endpoints.for(1);
+        const shapes = () => bus.emitted.filter(({ name }) => name === "$endpoint:shape-changed");
+
+        reportChange(light, "descriptor", ["partsList"]);
+        const afterParts = shapes().length;
+        reportChange(light, "descriptor", ["deviceTypeList"]);
+        const afterDeviceTypes = shapes().length;
+        reportChange(light, "descriptor");
+
+        assert.deepEqual([afterParts, afterDeviceTypes], [0, 1]);
+        assert.deepEqual(shapes(), [
+            { name: "$endpoint:shape-changed", payload: { endpointId: idOf(peer, 1) } },
+            { name: "$endpoint:shape-changed", payload: { endpointId: idOf(peer, 1) } },
+        ]);
     });
 
     test("reports null for a value that a device reports as NaN", async (t) => {

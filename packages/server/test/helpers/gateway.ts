@@ -1,7 +1,7 @@
 import type { EndpointId, NodeId } from "@nedalto/contract/common/ids.ts";
 import { EndpointNotFoundError } from "@nedalto/contract/endpoint/errors.ts";
 import type { EndpointGateway } from "@nedalto/contract/endpoint/ports.ts";
-import type { AttributeValue, EndpointShape } from "@nedalto/contract/endpoint/types.ts";
+import type { AttributeValue, DeviceEndpoint, EndpointShape } from "@nedalto/contract/endpoint/types.ts";
 import { NodeNotFoundError } from "@nedalto/contract/node/errors.ts";
 import type { NodeGateway } from "@nedalto/contract/node/ports.ts";
 import type { CommissioningResult, NodeConnection, NodeInfo } from "@nedalto/contract/node/types.ts";
@@ -27,6 +27,12 @@ export class FakeNodeGateway implements NodeGateway {
     /** What `getInfo` answers for each node it knows; any other node is unknown. */
     readonly infos = new Map<NodeId, NodeInfo | null>();
 
+    /**
+     * What `endpointsOf` answers for each node that the controller has, which `list` gives: `null` until the controller
+     * reads its structure.
+     */
+    readonly endpoints = new Map<NodeId, readonly DeviceEndpoint[] | null>();
+
     async commission(setupCode: string): Promise<CommissioningResult> {
         this.commissionCalls.push(setupCode);
         const failure = this.commissionFailure;
@@ -50,6 +56,10 @@ export class FakeNodeGateway implements NodeGateway {
         this.onDecommission?.();
     }
 
+    list(): readonly NodeId[] {
+        return [...this.endpoints.keys()];
+    }
+
     connectionOf(nodeId: NodeId): NodeConnection {
         return this.connections.get(nodeId) ?? "disconnected";
     }
@@ -62,8 +72,12 @@ export class FakeNodeGateway implements NodeGateway {
         return info;
     }
 
-    endpointsOf(): never {
-        throw new Error("Unexpected call");
+    endpointsOf(nodeId: NodeId): readonly DeviceEndpoint[] | null {
+        const endpoints = this.endpoints.get(nodeId);
+        if (endpoints === undefined) {
+            throw new NodeNotFoundError(nodeId);
+        }
+        return endpoints;
     }
 }
 

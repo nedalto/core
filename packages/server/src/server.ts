@@ -54,8 +54,8 @@ export function createWebSocketTransport(
         nodeRepository,
         endpointRepository,
         nodeGateway,
-        endpointView,
         bus,
+        endpointView,
     });
     const endpointUseCase = new EndpointUseCase({ endpointRepository, roomRepository, bus });
     const roomUseCase = new RoomUseCase({ roomRepository, bus });

@@ -1,4 +1,4 @@
-import type { NodeId } from "@nedalto/contract/common/ids.ts";
+import { type NodeId, toEndpointId } from "@nedalto/contract/common/ids.ts";
 import type { DeviceEndpoint, EndpointRecord, EndpointShape, EndpointState } from "@nedalto/contract/endpoint/types.ts";
 
 /** What the Matter network knows of a light that is on. */
@@ -13,6 +13,15 @@ export const lightOf = (nodeId: NodeId, number: number): DeviceEndpoint => ({
     nodeId,
     number,
     name: `Light ${number}`,
+});
+
+/** The record of an endpoint as the repository stores it, in no room. */
+export const recordOf = ({ nodeId, number, name }: DeviceEndpoint): EndpointRecord => ({
+    id: toEndpointId(nodeId, number),
+    nodeId,
+    number,
+    name,
+    roomId: null,
 });
 
 /** What a client sees of `record` when the network describes it as `shape`. */

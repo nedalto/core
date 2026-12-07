@@ -1,7 +1,7 @@
 # Protocol
 
 The hub speaks JSON-RPC 2.0 over WebSocket.
-This document holds what a client needs beyond the types of the contract: how messages and values are encoded, the rules of the envelope, ids and names, errors, requests to devices, the connection, ordering, the state of nodes and endpoints, and versioning.
+This document holds what a client needs beyond the types of the contract.
 The methods, their parameters and results, and the events are the types of `packages/contract`, and are not repeated here.
 
 ## Encoding
@@ -17,7 +17,8 @@ The value of an attribute, and the fields of a command and of its response, are 
 
 An object with a key that starts with `$` is one of these tags, and has that key alone.
 The hub writes `$integer` only outside the safe range, and takes it inside the range too, so a client can tag every integer of a 64-bit field.
-An untagged number beyond the safe range is a double, from a field with decimals or from a device that sent an integer out of the range of its field, and a number that a device reports as NaN or an infinity arrives as `null`.
+An untagged number beyond the safe range is a double, from a field with decimals or from a device that sent an integer out of the range of its field.
+A number that a device reports as NaN or an infinity arrives as `null`.
 `matterId` of `node.getInfo` has the same form as an integer of a value.
 
 A value is invalid params when:
@@ -33,7 +34,7 @@ The `path` of the issue is the parameter, `value` or `args`, and its `message` s
 
 - A message is a request (it has an `id`) or a notification (it has none), as in JSON-RPC 2.0, with the restrictions below.
 - The `id` of a request is a string or an integer from −(2^53 − 1) to 2^53 − 1.
-  The hub reads JSON numbers as doubles, a limit that RFC 8259 lets an implementation set, so it would round a larger integer, and the response would not carry the `id` the client sent.
+  The hub reads JSON numbers as doubles, as RFC 8259 allows, so a larger integer would come back rounded in the response.
   The hub judges the number, not its text: `1.0`, `1e0` and `1.0000000000000001` are all the integer 1, and the response carries `1`.
   Any other `id`, such as `1.5` or `null`, makes an invalid request (`-32600`) that the hub does not run, and `data.issues` says why.
   JSON-RPC 2.0 allows `null` but discourages it, because the response to a message that could not be read has `id: null` too.
@@ -44,8 +45,7 @@ The `path` of the issue is the parameter, `value` or `args`, and its `message` s
 - A notification from the client is discarded, and nothing is answered.
 - A response carries the `id` of its request, and responses can come in another order than their requests.
   The response to a message that is not valid JSON (`-32700`) or not a valid request (`-32600`) has `id: null`, which no request has.
-- A JSON-RPC error never closes the connection.
-  Whatever the error is (invalid JSON, an invalid request, an unknown method (`-32601`), invalid params or a handler that fails), the hub answers it and goes on serving the connection.
+- A JSON-RPC error never closes the connection: the hub answers it and goes on serving the connection.
 
 ## Ids
 
@@ -71,14 +71,14 @@ Every name that the hub sends keeps these rules too, the default name of an endp
 
 A failed request is answered with `error: { code, message, data }`.
 
-| JSON-RPC `code` | When                                                                  |
-| --------------- | --------------------------------------------------------------------- |
-| `-32700`        | The message is not JSON.                                              |
-| `-32600`        | The message is not a valid request or notification, or it is a batch. |
-| `-32601`        | The method does not exist.                                            |
-| `-32602`        | `VALIDATION_ERROR`, which includes params passed by position.         |
-| `-32603`        | `INTERNAL_ERROR`.                                                     |
-| `-32000`        | Any other error of the hub.                                           |
+| JSON-RPC `code` | When                                                                             |
+| --------------- | -------------------------------------------------------------------------------- |
+| `-32700`        | The message is not JSON.                                                         |
+| `-32600`        | The message is not a valid request or notification, or it is a batch.            |
+| `-32601`        | The method does not exist.                                                       |
+| `-32602`        | `VALIDATION_ERROR`, which includes params passed by position.                    |
+| `-32603`        | `INTERNAL_ERROR`.                                                                |
+| `-32000`        | `NOT_FOUND_ERROR`, `CONFLICT_ERROR`, `INTEGRATION_ERROR` or `UNREACHABLE_ERROR`. |
 
 `-32700`, `-32600` and `-32601` are errors of the protocol itself.
 Their `data` holds only what helps to correct the message (`issues` for `-32600`, `method` for `-32601`) and never a `code`.
@@ -114,11 +114,11 @@ A `status` among the fields of the response to a command is a field of that comm
 
 - `asleep`: the device sleeps and did not wake within the wait; the hub held the request and never sent it, so repeating it is safe.
 - `no-response`: no answer arrived.
-  A write or a command may have been applied, and `endpoint.get` shows how the device was left once it reports again.
+  A write or a command may have been applied, and `endpoint:attribute-changed` tells how the device was left once it reports again.
 
 A node that does not answer `node.decommission` stays in the hub, and `force` removes it without the device.
 
-A client prefers idempotent commands and absolute writes where they exist (On and Off over Toggle), so that repeating one after `no-response` is safe.
+A client prefers idempotent commands and absolute writes where they exist (On and Off over Toggle), so that repeating one after `no-response` is safe, and shows the state that the changes of attributes report rather than the one it assumes from a response.
 A read, a write or a command may take 15 s to fail, so a client shows at once that it is in progress and, after a few seconds, that the device is slow.
 
 A list goes whole, so that the device applies or refuses it as one; only a list too large for one message goes entry by entry, and a refusal then leaves part of it written.
@@ -170,20 +170,34 @@ The response to `hub.subscribe` is the snapshot: every event that follows it hap
 An event is a notification whose `method` is the name of the event and whose `params` are its payload.
 The hub sends every event to every subscribed connection, in the order they happened.
 
-The event of a write goes to every subscribed connection, the one that made the write included, and is sent before the response to its request.
+When a subscribed connection makes a request that changes the hub, such as `room.add`, `endpoint.setName` or `node.commission`, it gets the event before the response.
+`endpoint.write` and `endpoint.invoke` change the device instead: what they change arrives as `endpoint:attribute-changed` when the device reports it, which can be after the response.
 
 A connection that subscribes again gets a new snapshot, and goes on receiving each event once.
 
 ### Nodes, endpoints and rooms
 
-With `node:removed`, the client discards the endpoints of that node.
+A client gets no event about a node or an endpoint before the snapshot or the event that gives it, nor after the event that removes it.
+
+`endpoint:added` and `endpoint:removed` tell of a change in the structure of a device, such as a bridge that gains or loses a device, whether the hub sees it live or learns it when the device connects again.
+`endpoint:added` carries the endpoint as `node:added` does, with `roomId: null` and the default name.
+They are not sent when a node is commissioned or removed: `node:added` carries the endpoints of the node, and with `node:removed` the client discards them.
+The `node:added` of a node found in the Matter storage as the hub starts, before its structure is read, carries no endpoints, and they come later with `endpoint:added`.
+An endpoint does not get `endpoint:room-changed` when it is removed: its name and room go with it.
+
+`endpoint:shape-changed` carries the whole endpoint when its device gives it other clusters, attributes or accepted commands, or another device type, as an update of its firmware may do.
+One update can bring several, each with the whole endpoint as the hub knows it then.
+The client puts each in place of what it has of the endpoint, whose name and room stay as they were.
+
+`node:removed` also comes with no request of a client, when the device leaves the fabric of the hub, as it does when another ecosystem removes the hub from it.
+The hub learns it only while it is connected to the device: a node whose device left at another time stays in the hub, and `node.decommission` with `force` removes it.
 
 An endpoint does not get `endpoint:room-changed` when its room is removed.
 With `room:removed`, the client sets to `null` the `roomId` of the endpoints that were in that room.
 
 ### Connection of a node
 
-`connection` of a node says how the hub stands with it:
+`connection` of a node says how the hub stands with it now, and `node:connection-changed` carries each new value:
 
 - `connected`: the hub has a session and a live subscription with the node, and its data is up to date.
 - `reconnecting`: the hub is trying to recover the connection; it also appears when the hub starts, before the first connection, and in the `node:added` of a node that has just been commissioned.
@@ -205,8 +219,7 @@ A client works out whether an endpoint is reachable from what it already has:
 
 ## Versioning
 
-`SCHEMA_VERSION`, in the contract, is the version of this protocol.
-A client declares it in `?v=` when it connects, and the hub serves only the version it speaks: any other, and no version at all, closes the connection with `4426`.
+`SCHEMA_VERSION`, in the contract, is the version of this protocol: the hub speaks only that one, and a client declares it in `?v=` when it connects.
 
 The version stays at 1 until the first release of the hub.
 From then on, a release changes it if a client would have to change to keep working; an addition that a client can ignore, such as a new method, event or field, does not change it.

@@ -54,4 +54,5 @@ Rooms have no Matter counterpart.
 
 Ids are short and match what Matter and its SDK log.
 If the Matter storage is regenerated or restored without the database, or the other way round, an id can end up naming another device.
+The hub refuses to start in the plainest case, a database with nodes and a Matter storage with none ([0008](0008-hub-database-in-step-with-the-controller.md)).
 Clients treat the ids as opaque ([the protocol](../protocol.md#ids)), so none depends on what an id is made of.

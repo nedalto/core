@@ -173,6 +173,12 @@ export class MatterNodeGateway implements NodeGateway {
         this.#logger.info("decommissioned node", nodeId, force ? "forced" : "from the fabric");
     }
 
+    list(): readonly NodeId[] {
+        // The address that `peerOf` reads too, so that every node listed resolves. @matter/node 0.18.0 sets it when it
+        // commissions a device (`CommissioningClient`): one that was discovered and never commissioned has none.
+        return [...this.#controller.peers].flatMap((peer) => nodeIdOf(peer) ?? []);
+    }
+
     connectionOf(nodeId: NodeId): NodeConnection {
         const peer = peerOf(this.#controller, nodeId);
         return peer === undefined ? "disconnected" : toNodeConnection(peer.lifecycle.connectionState);
@@ -229,7 +235,7 @@ export class MatterNodeGateway implements NodeGateway {
                 });
             } else if (change === EndpointLifecycle.Change.ServersChanged) {
                 this.#report(peer, (nodeId) => {
-                    this.#bus.emit("$endpoint:clusters-changed", { endpointId: endpointIdOf(nodeId, endpoint) });
+                    this.#bus.emit("$endpoint:shape-changed", { endpointId: endpointIdOf(nodeId, endpoint) });
                 });
             }
         });

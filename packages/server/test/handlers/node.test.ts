@@ -31,8 +31,8 @@ function setup() {
             nodeRepository,
             endpointRepository,
             nodeGateway,
-            endpointView: new EndpointView({ logger, endpointRepository, endpointGateway }),
             bus,
+            endpointView: new EndpointView({ logger, endpointRepository, endpointGateway }),
         }),
     });
     return { nodeRepository, nodeGateway, bus, handlers };

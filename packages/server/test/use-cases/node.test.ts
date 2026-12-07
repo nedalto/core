@@ -1,14 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { toEndpointId, toNodeId } from "@nedalto/contract/common/ids.ts";
-import type { DeviceEndpoint, EndpointRecord } from "@nedalto/contract/endpoint/types.ts";
+import { toNodeId } from "@nedalto/contract/common/ids.ts";
 import { CommissioningFailedError, NodeNotFoundError, NodeUnreachableError } from "@nedalto/contract/node/errors.ts";
 
 import { NodeUseCase } from "../../src/use-cases/node.ts";
 import { EndpointView } from "../../src/views/endpoint.ts";
 import { RecordingBus } from "../helpers/bus.ts";
-import { LIGHT_SHAPE, lightOf, stateOf } from "../helpers/fixtures.ts";
+import { LIGHT_SHAPE, lightOf, recordOf, stateOf } from "../helpers/fixtures.ts";
 import { FakeEndpointGateway, FakeNodeGateway } from "../helpers/gateway.ts";
 import { RecordingLogger } from "../helpers/logger.ts";
 import { MemoryEndpointRepository, MemoryNodeRepository } from "../helpers/repository.ts";
@@ -18,15 +17,6 @@ const NODE = toNodeId(10n);
 const FIRST = lightOf(NODE, 1);
 const SECOND = lightOf(NODE, 2);
 const SETUP_CODE = "34970112332";
-
-// The record of an endpoint as the repository stores it, in no room.
-const recordOf = ({ nodeId, number, name }: DeviceEndpoint): EndpointRecord => ({
-    id: toEndpointId(nodeId, number),
-    nodeId,
-    number,
-    name,
-    roomId: null,
-});
 
 function setup() {
     const logger = new RecordingLogger();
@@ -45,8 +35,8 @@ function setup() {
         nodeRepository,
         endpointRepository,
         nodeGateway,
-        endpointView: new EndpointView({ logger, endpointRepository, endpointGateway }),
         bus,
+        endpointView: new EndpointView({ logger, endpointRepository, endpointGateway }),
     });
     return { logger, bus, transactor, nodeRepository, endpointRepository, nodeGateway, endpointGateway, useCase };
 }
@@ -182,6 +172,48 @@ describe("NodeUseCase", () => {
         await assert.rejects(useCase.commission(SETUP_CODE), failure);
 
         assert.deepEqual(logger.at("error"), [["device stays in the fabric with no record of it", NODE, leaveFailure]]);
+        assert.deepEqual(bus.emitted, []);
+    });
+
+    test("adopt stores the node with the endpoints that the controller has, in one transaction, and emits node:added", async (context) => {
+        context.mock.timers.enable({ apis: ["Date"], now: 1_000 });
+        const { bus, transactor, nodeRepository, endpointRepository, nodeGateway, useCase } = setup();
+        nodeGateway.endpoints.set(NODE, [FIRST, SECOND]);
+
+        useCase.adopt(NODE);
+
+        assert.equal(transactor.runs, 1);
+        assert.deepEqual([...nodeRepository.records.keys()], [NODE]);
+        assert.deepEqual([...endpointRepository.records.values()], [recordOf(FIRST), recordOf(SECOND)]);
+        assert.deepEqual(bus.emitted, [
+            {
+                name: "node:added",
+                payload: {
+                    node: { id: NODE, connection: "disconnected" },
+                    endpoints: [stateOf(recordOf(FIRST)), stateOf(recordOf(SECOND))],
+                    timestamp: 1_000,
+                },
+            },
+        ]);
+    });
+
+    test("adopt stores the node without endpoints while the controller has not read its structure", async () => {
+        const { nodeRepository, endpointRepository, nodeGateway, useCase } = setup();
+        nodeGateway.endpoints.set(NODE, null);
+
+        useCase.adopt(NODE);
+
+        assert.deepEqual([...nodeRepository.records.keys()], [NODE]);
+        assert.equal(endpointRepository.records.size, 0);
+    });
+
+    test("adopt throws and emits nothing when a write fails", async () => {
+        const { bus, nodeGateway, endpointRepository, useCase } = setup();
+        const failure = new Error("disk I/O error");
+        endpointRepository.failures.arm("create", failure);
+        nodeGateway.endpoints.set(NODE, [FIRST]);
+
+        assert.throws(() => useCase.adopt(NODE), failure);
         assert.deepEqual(bus.emitted, []);
     });
 
