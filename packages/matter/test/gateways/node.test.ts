@@ -12,7 +12,7 @@ import { OnOffLightDevice } from "@matter/main/devices/on-off-light";
 import { OnOffPlugInUnitDevice } from "@matter/main/devices/on-off-plug-in-unit";
 import { BridgedNodeEndpoint } from "@matter/main/endpoints/bridged-node";
 import { Endpoint, EndpointLifecycle, NodeConnectionState, type ServerNode } from "@matter/main/node";
-import { PeerTimingParameters } from "@matter/main/protocol";
+import { FabricManager, PeerTimingParameters } from "@matter/main/protocol";
 import { CommissioningFlowType, NodeId as SdkNodeId, QrPairingCodeCodec } from "@matter/main/types";
 
 import { ValidationError } from "@nedalto/contract/common/errors.ts";
@@ -530,6 +530,23 @@ describe("MatterNodeGateway", () => {
         assert.deepEqual(bus.emitted, [{ name: "$node:deleted", payload: { nodeId } }]);
     });
 
+    test("reports a node deleted when its device leaves the fabric of the hub", async (t) => {
+        const network = new TestNetwork(t);
+        const { device, manualCode } = await network.startDevice();
+        const started = await network.startController();
+        const { nodeId } = await started.controller.node.commission(manualCode);
+        await untilConnected(started, nodeId);
+        const deleted = started.bus.next("$node:deleted");
+        const [fabric] = device.env.get(FabricManager);
+        assert.ok(fabric !== undefined);
+
+        // @matter/node 0.18.0: as a device does when another administrator removes the hub with `RemoveFabric`, which
+        // the controller learns from the Leave event, over its subscription (`#onLeave` in `Peers.js`).
+        await fabric.leave();
+
+        assert.deepEqual(await deleted, { nodeId });
+    });
+
     test("stops observing a peer that the SDK deletes", async (t) => {
         const { peer } = await gatewayOverPeer(t, (network) => network.startDevice());
         assert.equal(peer.lifecycle.connectionStateChanged.isObserved, true);
@@ -541,7 +558,8 @@ describe("MatterNodeGateway", () => {
 
     test("reports nothing of a device that the controller discovered and did not commission, also after a restart", async (t) => {
         const network = new TestNetwork(t);
-        // Commissionable while the other one is commissioned, so the controller discovers it and keeps it as a peer.
+        // Commissionable while the other one is commissioned: @matter/node 0.18.0 discovers it then and keeps it as a
+        // peer.
         await network.startDevice();
         const { manualCode } = await network.startDevice();
         const environment = network.environment();
@@ -568,6 +586,23 @@ describe("MatterNodeGateway", () => {
         assert.deepEqual(nodeIdsOf(secondBus), new Set([nodeId]));
         assert.throws(() => secondGateway.getInfo(UNKNOWN), isNotFound(UNKNOWN));
         assert.equal(secondGateway.connectionOf(UNKNOWN), "disconnected");
+    });
+
+    test("list gives the nodes that the controller commissioned, and not a device that it only discovered", async (t) => {
+        const network = new TestNetwork(t);
+        // Commissionable while the other one is commissioned: @matter/node 0.18.0 discovers it then and keeps it as a
+        // peer.
+        await network.startDevice();
+        const { manualCode } = await network.startDevice();
+        const server = await network.controllerNode();
+        const gateway = new MatterNodeGateway(new QuietLogger(), new RecordingBus(), server);
+        t.after(() => gateway.close());
+        await server.start();
+
+        const { nodeId } = await gateway.commission(manualCode);
+
+        assert.equal(discovered(server).length, 1);
+        assert.deepEqual(gateway.list(), [nodeId]);
     });
 
     test("reports a change of the endpoints when the bridge gains a light, which endpointsOf then has", async (t) => {
@@ -690,7 +725,7 @@ describe("MatterNodeGateway", () => {
         assert.deepEqual(
             bus.emitted.filter(
                 ({ name, payload }) =>
-                    name === "$endpoint:clusters-changed" &&
+                    name === "$endpoint:shape-changed" &&
                     typeof payload === "object" &&
                     payload !== null &&
                     "endpointId" in payload &&
@@ -700,14 +735,14 @@ describe("MatterNodeGateway", () => {
         );
     });
 
-    test("reports the clusters of a bridged light changed when it gains one", async (t) => {
+    test("reports a change of the shape of a bridged light when it gains a cluster", async (t) => {
         const network = new TestNetwork(t);
         const bridge = await network.startBridge();
         const { controller, bus } = await network.startController();
         const { nodeId } = await controller.node.commission(bridge.manualCode);
         const light = await bridge.addLight("light-3");
         await bus.next("$node:endpoints-changed", () => controller.node.endpointsOf(nodeId)?.length === 4);
-        const changed = bus.next("$endpoint:clusters-changed");
+        const changed = bus.next("$endpoint:shape-changed");
 
         light.behaviors.require(LevelControlServer);
 

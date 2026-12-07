@@ -118,10 +118,15 @@ export class MemoryNodeRepository implements NodeRepository {
 /** An `EndpointRepository` in memory, which a test can make fail or observe. */
 export class MemoryEndpointRepository implements EndpointRepository {
     readonly records = new Map<EndpointId, EndpointRecord>();
-    readonly failures = new Failures<"findById" | "findAll" | "create" | "setName" | "setRoom">();
+    readonly failures = new Failures<
+        "findById" | "findAll" | "findByNode" | "create" | "setName" | "setRoom" | "delete"
+    >();
 
     /** Called while an endpoint is created, before it is stored. */
     onCreate: (() => void) | undefined;
+
+    /** Called while an endpoint is deleted, before it is. */
+    onDelete: (() => void) | undefined;
 
     findById(id: EndpointId): EndpointRecord | null {
         this.failures.check("findById");
@@ -133,8 +138,9 @@ export class MemoryEndpointRepository implements EndpointRepository {
         return [...this.records.values()];
     }
 
-    findByNode(): never {
-        throw new Error("Unexpected call");
+    findByNode(nodeId: NodeId): EndpointRecord[] {
+        this.failures.check("findByNode");
+        return [...this.records.values()].filter((record) => record.nodeId === nodeId);
     }
 
     create({ nodeId, number, name }: DeviceEndpoint): EndpointRecord {
@@ -155,8 +161,12 @@ export class MemoryEndpointRepository implements EndpointRepository {
         this.#update(id, { roomId });
     }
 
-    delete(): never {
-        throw new Error("Unexpected call");
+    delete(id: EndpointId): void {
+        this.failures.check("delete");
+        this.onDelete?.();
+        if (!this.records.delete(id)) {
+            throw new EndpointNotFoundError(id);
+        }
     }
 
     #update(id: EndpointId, changes: Partial<EndpointRecord>): void {

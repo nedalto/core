@@ -114,11 +114,11 @@ A `status` among the fields of the response to a command is a field of that comm
 
 - `asleep`: the device sleeps and did not wake within the wait; the hub held the request and never sent it, so repeating it is safe.
 - `no-response`: no answer arrived.
-  A write or a command may have been applied, and `endpoint.get` shows how the device was left once it reports again.
+  A write or a command may have been applied, and `endpoint:attribute-changed` tells how the device was left once it reports again.
 
 A node that does not answer `node.decommission` stays in the hub, and `force` removes it without the device.
 
-A client prefers idempotent commands and absolute writes where they exist (On and Off over Toggle), so that repeating one after `no-response` is safe.
+A client prefers idempotent commands and absolute writes where they exist (On and Off over Toggle), so that repeating one after `no-response` is safe, and shows the state that the changes of attributes report rather than the one it assumes from a response.
 A read, a write or a command may take 15 s to fail, so a client shows at once that it is in progress and, after a few seconds, that the device is slow.
 
 A list goes whole, so that the device applies or refuses it as one; only a list too large for one message goes entry by entry, and a refusal then leaves part of it written.
@@ -170,20 +170,32 @@ The response to `hub.subscribe` is the snapshot: every event that follows it hap
 An event is a notification whose `method` is the name of the event and whose `params` are its payload.
 The hub sends every event to every subscribed connection, in the order they happened.
 
-The event of a write goes to every subscribed connection, the one that made the write included, and is sent before the response to its request.
+The event of a request that changes the hub, such as `room.add`, `endpoint.setName` or `node.commission`, goes to every subscribed connection, the one that made the request included, and is sent before the response to it.
+`endpoint.write` and `endpoint.invoke` change the device instead: what they change arrives as `endpoint:attribute-changed` when the device reports it, which can be after the response.
 
 A connection that subscribes again gets a new snapshot, and goes on receiving each event once.
 
 ### Nodes, endpoints and rooms
 
-With `node:removed`, the client discards the endpoints of that node.
+A client gets no event about a node or an endpoint before the snapshot or the event that gives it, nor after the event that removes it.
+
+`endpoint:added` and `endpoint:removed` tell of a change in the structure of a device, such as a bridge that gains or loses a device, whether the hub sees it live or learns it when the device connects again.
+`endpoint:added` carries the endpoint as `node:added` does, with `roomId: null` and the default name.
+They are not sent when a node is commissioned or removed: `node:added` carries the endpoints of the node, and with `node:removed` the client discards them.
+An endpoint does not get `endpoint:room-changed` when it is removed: its name and room go with it.
+
+`endpoint:shape-changed` carries the whole endpoint when its device gives it other clusters, attributes or accepted commands, or another device type, as an update of its firmware may do.
+The client puts it in place of what it has of the endpoint, whose name and room stay as they were.
+
+`node:removed` also comes with no request of a client, when the device leaves the fabric of the hub, as it does when another ecosystem removes the hub from it.
+The hub learns it only while it is connected to the device: a node whose device left at another time stays in the hub, and `node.decommission` with `force` removes it.
 
 An endpoint does not get `endpoint:room-changed` when its room is removed.
 With `room:removed`, the client sets to `null` the `roomId` of the endpoints that were in that room.
 
 ### Connection of a node
 
-`connection` of a node says how the hub stands with it:
+`connection` of a node says how the hub stands with it now, and `node:connection-changed` carries each new value:
 
 - `connected`: the hub has a session and a live subscription with the node, and its data is up to date.
 - `reconnecting`: the hub is trying to recover the connection; it also appears when the hub starts, before the first connection, and in the `node:added` of a node that has just been commissioned.

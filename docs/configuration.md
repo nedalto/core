@@ -16,6 +16,7 @@ Resolving them creates no directory and reads no file.
 
 Back up and restore the `NEDALTO_STORAGE_PATH` directory as a whole.
 The hub names devices after the ids that the Matter storage in it gave them, so a part restored from another moment can name the wrong devices.
+The hub does not start when its database holds devices and its Matter storage none, as after restoring one without the other: restore the whole directory from one backup.
 
 The token has no default and none is generated.
 It must be at least 8 characters long.

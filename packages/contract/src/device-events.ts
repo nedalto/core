@@ -10,6 +10,7 @@ type Prefixed<TEventMap extends { [K in keyof TEventMap]: K extends `$${string}:
 /**
  * What the Matter controller notices of the devices, for the hub to act on before it tells clients.
  * Clients never receive these: they say nothing about whether the hub has stored the node or endpoint they name.
+ * See `docs/decisions/0007-device-notices-and-client-events-on-one-bus.md`.
  */
 export type DeviceEventMap = Prefixed<{
     /** The connection of the node took a new value. */
@@ -28,8 +29,11 @@ export type DeviceEventMap = Prefixed<{
         readonly nodeId: NodeId;
     };
 
-    /** The endpoint gained or lost clusters, or attributes within one. */
-    "$endpoint:clusters-changed": {
+    /**
+     * The endpoint gained or lost a cluster, or an attribute or an accepted command of one, or changed its device type:
+     * `EndpointGateway.describe` gives its new shape.
+     */
+    "$endpoint:shape-changed": {
         readonly endpointId: EndpointId;
     };
 

@@ -44,6 +44,9 @@ export interface NodeGateway {
      */
     decommission(nodeId: NodeId, force?: boolean): Promise<void>;
 
+    /** The nodes the controller has: the devices it commissioned, and none of those it only discovered. */
+    list(): readonly NodeId[];
+
     /** How the hub stands with the node now. It does not contact the device, and an unknown node is `disconnected`. */
     connectionOf(nodeId: NodeId): NodeConnection;
 
