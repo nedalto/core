@@ -66,7 +66,7 @@ class DeviceSync implements Lifecycle {
     async start(): Promise<void> {
         const stored = this.#nodeRepository.findAll().map(({ id }) => id);
         const controlled = this.#nodeGateway.list();
-        // @matter/node 0.18.0: a fabric made anew numbers its nodes from 1 (`ControllerBehavior`), and they would take
+        // @matter/node 0.18.1: a fabric made anew numbers its nodes from 1 (`ControllerBehavior`), and they would take
         // the names and rooms of the stored ones.
         if (stored.length > 0 && controlled.length === 0) {
             throw new InternalError(

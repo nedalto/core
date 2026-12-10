@@ -37,7 +37,7 @@ type Limited = Pick<ClientRequest, "abort" | "icdAwaitTimeout">;
 type Issue = ValidationIssue & { readonly path: "clusterId" | "attributeId" | "commandId" };
 
 // An id that Matter has no way to address is a ValidationError, with an issue for each, before anything else:
-// @matter/types 0.18.0 throws for it in `ClusterId()`, which the gateway calls before it builds the request.
+// @matter/types 0.18.1 throws for it in `ClusterId()`, which the gateway calls before it builds the request.
 function assertAddressable(clusterId: number, element: { path: "attributeId" | "commandId"; id: number }): void {
     const issues: Issue[] = [];
     if (!ClusterId.isValid(clusterId)) {
@@ -52,7 +52,7 @@ function assertAddressable(clusterId: number, element: { path: "attributeId" | "
     }
 }
 
-// @matter/node 0.18.0 (`ClientStructure`): an endpoint takes the first application device type of the list it reports
+// @matter/node 0.18.1 (`ClientStructure`): an endpoint takes the first application device type of the list it reports
 // that the SDK knows; with none, it keeps the type it had, or takes the first of the list if it had none. The SDK sets
 // it only after it reports the change of the list, so this works it out the same way from the list and the old type.
 // An endpoint that a list of parts names before any of its data arrives has no Descriptor: it keeps the unknown type.
@@ -90,7 +90,7 @@ export class MatterEndpointGateway implements EndpointGateway {
         this.#bus = bus;
         this.#controller = controller;
         this.#limit = limit;
-        // @matter/node 0.18.0: the service of the controller reports the changes of its peers, and of its own
+        // @matter/node 0.18.1: the service of the controller reports the changes of its peers, and of its own
         // endpoints too. It logs an observer that throws and goes on, so a throw loses only the rest of that change.
         this.#observers.on(controller.env.get(ChangeNotificationService).change, (change) => {
             this.#report(change);
@@ -151,10 +151,8 @@ export class MatterEndpointGateway implements EndpointGateway {
             throw new AttributeNotFoundError(endpointId, clusterId, attributeId);
         }
 
-        // @matter/node 0.18.0: the index from the commissioning, or from the device itself for a node that lacks it.
-        // `peerAddress.fabricIndex` is another, the index that the hub gave its own fabric.
-        const { fabricIndexOnPeer } = peer.state.commissioning;
-        const request = writeRequest(endpoint.number, cluster, attribute, value, fabricIndexOnPeer);
+        // @matter/node 0.18.1: not `peerAddress.fabricIndex`, which is the index that the hub gave its own fabric.
+        const request = writeRequest(endpoint.number, cluster, attribute, value, peer.fabricIndexOnPeer);
 
         const statuses: WriteResult.AttributeStatus[] = await this.#limited(
             endpointId,
@@ -214,10 +212,10 @@ export class MatterEndpointGateway implements EndpointGateway {
         const clusters = behaviors.map((behavior): ClusterState => {
             const state = endpoint.stateOf(behavior.id);
             const attributes: AttributeState[] = [];
-            // @matter/types 0.18.0: `ClusterType.attributes()` leaves the global attributes out of the cluster.
+            // @matter/types 0.18.1: `ClusterType.attributes()` leaves the global attributes out of the cluster.
             for (const [name, attribute] of Object.entries(behavior.cluster.attributes ?? {})) {
                 const value = state[name];
-                // @matter/node 0.18.0: reading synthesizes the default of a mandatory attribute, even one that the
+                // @matter/node 0.18.1: reading synthesizes the default of a mandatory attribute, even one that the
                 // AttributeList of the peer omits, so only an optional attribute that was not reported has no value.
                 if (value !== undefined) {
                     attributes.push({ id: attribute.id, value: normalizeValue(value) });
@@ -245,7 +243,7 @@ export class MatterEndpointGateway implements EndpointGateway {
             return;
         }
         const { endpoint, behavior, properties } = change;
-        // @matter/node 0.18.0: `ownerOfType` compares only the device type, which the root of the controller shares
+        // @matter/node 0.18.1: `ownerOfType` compares only the device type, which the root of the controller shares
         // with that of a peer.
         const peer = endpoint.ownerOfType(ClientNode.RootEndpoint);
         if (!(peer instanceof ClientNode) || peer.lifecycle.isGone || !isExposed(endpoint)) {
@@ -258,7 +256,7 @@ export class MatterEndpointGateway implements EndpointGateway {
         const endpointId = endpointIdOf(nodeId, endpoint);
         const attributes = behavior.cluster.attributes ?? {};
         const state = endpoint.stateOf(behavior.id);
-        // @matter/node 0.18.0: a change without `properties` is about all of them, and one can name what is not in the
+        // @matter/node 0.18.1: a change without `properties` is about all of them, and one can name what is not in the
         // cluster, such as a global attribute, or an optional attribute left without a value when the peer drops it.
         for (const name of properties ?? Object.keys(attributes)) {
             const attribute = attributes[name];
@@ -272,14 +270,14 @@ export class MatterEndpointGateway implements EndpointGateway {
                 });
             }
         }
-        // @matter/node 0.18.0: the SDK changes the device type of the endpoint with no change of its lifecycle, so the
+        // @matter/node 0.18.1: the SDK changes the device type of the endpoint with no change of its lifecycle, so the
         // node gateway does not report it as a change of the shape.
         if (behavior.cluster.id === DescriptorClient.cluster.id && (properties?.includes("deviceTypeList") ?? true)) {
             this.#bus.emit("$endpoint:shape-changed", { endpointId });
         }
     }
 
-    // Only the abort of this request tells that it timed out, which @matter/main 0.18.0 throws in several shapes. The
+    // Only the abort of this request tells that it timed out, which @matter/main 0.18.1 throws in several shapes. The
     // abort comes 5 s after the limit, which leaves time to answer to a sleeping device that wakes at the end of its
     // wait; at the limit itself, it would fire first and the device would never fail as asleep (ADR 0003).
     async #limited<T>(

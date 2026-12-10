@@ -17,7 +17,7 @@ const NODE_ID_LENGTH = 16;
 const NODE_ID = /^[0-9a-f]{16}$/;
 const ENDPOINT_ID = /^[0-9a-f]{16}-[1-9][0-9]{0,4}$/;
 
-// The numbers of the endpoints that the hub exposes: Matter numbers them up to 0xfffe (@matter/types 0.18.0,
+// The numbers of the endpoints that the hub exposes: Matter numbers them up to 0xfffe (@matter/types 0.18.1,
 // `EndpointNumber.js`), and 0 is the administration of the node.
 const MAX_ENDPOINT_NUMBER = 0xfffe;
 

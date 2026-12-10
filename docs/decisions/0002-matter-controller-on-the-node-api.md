@@ -25,12 +25,12 @@ The SDK stays inside `packages/matter`:
 
 - **The legacy `CommissioningController`**: matter.js labels it legacy, so building on it would mean migrating later.
 - **A Matter controller in a separate process**, such as a Matter server spoken to over WebSocket: a second process to supervise, a second protocol to translate and its data model between the hub and the devices, where in process the hub reads node state and errors directly.
-- **Finding the peer through the fabric (`FabricAuthority`)**: @matter/main 0.18.0 creates the fabric with the first commissioning, and after a restart the first read of its list of fabrics throws, because it loads the certificate authority lazily; the addresses of the peers need neither.
+- **Finding the peer through the fabric (`FabricAuthority`)**: @matter/main 0.18.1 creates the fabric with the first commissioning, and after a restart the first read of its list of fabrics throws, because it loads the certificate authority lazily; the addresses of the peers need neither.
 
 ## Consequences
 
 Updating the SDK means rechecking every comment that cites its version, as the `dependency-update` skill requires.
 The pinned version keeps those comments true between updates.
 
-The hub commissions devices without a valid certificate: @matter/main 0.18.0 accepts what device attestation finds against a device, with a warning in the Matter log, unless the controller says otherwise, and the hub does not yet.
+The hub commissions devices without a valid certificate: @matter/main 0.18.1 accepts what device attestation finds against a device, with a warning in the Matter log, unless the controller says otherwise, and the hub does not yet.
 Deciding what to do with such a device is left for later.

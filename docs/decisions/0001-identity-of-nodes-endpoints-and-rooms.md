@@ -6,7 +6,7 @@ Status: Accepted
 
 The hub stores nodes, endpoints and rooms and names them in its API, its log and its errors.
 Nodes and endpoints already have natural keys in Matter: a node has its node id, an unsigned 64-bit integer, and an endpoint has its endpoint number, unique within its node.
-@matter/main 0.18.0 assigns node ids in sequence (`nextNodeId`, kept in the SDK storage) and does not reuse them.
+@matter/main 0.18.1 assigns node ids in sequence (`nextNodeId`, kept in the SDK storage) and does not reuse them.
 The Matter Core specification (chapter 9, dynamic endpoint allocation) forbids a bridge to change or reuse endpoint numbers, also across restarts, while the Bridged Device Basic Information `UniqueID` was optional before revision 4 of the cluster and does not survive a factory reset of the bridge.
 Rooms have no Matter counterpart.
 

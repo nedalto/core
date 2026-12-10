@@ -195,7 +195,7 @@ function unplug(device: ServerNode): void {
 }
 
 // A device on `environment` with an endpoint 1 of `type`, which lists `deviceTypes` if given, closed when the test
-// ends. @matter/node 0.18.0 keeps the state of a node in the storage of its environment, so a second one there is the
+// ends. @matter/node 0.18.1 keeps the state of a node in the storage of its environment, so a second one there is the
 // first started again with another firmware.
 async function startOn(
     t: TestContext,
@@ -242,7 +242,7 @@ async function deviceTypeOnRestart(t: TestContext, deviceTypes?: readonly number
         });
     });
     await plug.close();
-    // In @matter/main 0.18.0 a light has the same clusters as a plug, so only its list of device types changes.
+    // In @matter/main 0.18.1 a light has the same clusters as a plug, so only its list of device types changes.
     await startOn(t, environment, OnOffLightDevice, deviceTypes);
     return reported;
 }
@@ -910,7 +910,7 @@ describe("MatterEndpointGateway", () => {
         gatewayOver(t, peer, bus);
         const light = peer.endpoints.for(1);
         let reported = false;
-        // @matter/node 0.18.0: when the node starts to be destroyed, it is gone and its endpoints are still exposed.
+        // @matter/node 0.18.1: when the node starts to be destroyed, it is gone and its endpoints are still exposed.
         peer.lifecycle.changed.on(() => {
             if (!reported && peer.lifecycle.isGone && !light.lifecycle.isGone) {
                 reported = true;

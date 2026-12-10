@@ -15,7 +15,7 @@ export type TaggedBytes = { readonly $bytes: string };
 export type WireValue = string | number | boolean | null | readonly WireValue[] | { readonly [key: string]: WireValue };
 
 // Twenty digits hold any 64-bit integer, and the cap spares `BigInt` a long text, which it parses with the event loop
-// stopped. @matter/types 0.18.0 checks the exact range of the field.
+// stopped. @matter/types 0.18.1 checks the exact range of the field.
 const INTEGER = /^(0|-?[1-9][0-9]{0,19})$/;
 const BYTES = /^(?:[0-9a-f]{2})*$/;
 

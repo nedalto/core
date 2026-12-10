@@ -5,7 +5,7 @@ import type { AttributeValue } from "@nedalto/contract/endpoint/types.ts";
 const MIN_SAFE = BigInt(Number.MIN_SAFE_INTEGER);
 const MAX_SAFE = BigInt(Number.MAX_SAFE_INTEGER);
 
-// No field of Matter 1.6.1 nests more than 6 levels, tags included (@matter/model 0.18.0). The limit leaves room for
+// No field of Matter 1.6.1 nests more than 6 levels, tags included (@matter/model 0.18.1). The limit leaves room for
 // the specification to grow, and keeps a deeper value from overflowing the stack of the hub: in Node 26.14,
 // `JSON.parse` reads half a million levels within the largest message, and this conversion recurses on each one.
 const MAX_DEPTH = 32;
@@ -28,7 +28,7 @@ export function normalizeValue(value: unknown): AttributeValue {
         case "boolean":
             return value;
         case "number":
-            // @matter/protocol 0.18.0 does not check a report against the range of its field (`decodeTlv` in
+            // @matter/protocol 0.18.1 does not check a report against the range of its field (`decodeTlv` in
             // `InputChunk.js`), so a device can report NaN or an infinity; null is the closest meaning (ADR 0004).
             return Number.isFinite(value) ? value : null;
         case "bigint":
@@ -53,7 +53,7 @@ function normalizeObject(value: object | null): AttributeValue {
     if (Array.isArray(value)) {
         return value.map(normalizeValue);
     }
-    // @matter/node 0.18.0: the structs and bitmaps in a node's cached state are instances of classes the SDK
+    // @matter/node 0.18.1: the structs and bitmaps in a node's cached state are instances of classes the SDK
     // generates, and those in a read response are plain objects; both report `[object Object]`, as a `Date` or
     // a `Map` does not. A field the device left out is `undefined`, and is left out here too.
     if (Object.prototype.toString.call(value) === "[object Object]") {
@@ -77,14 +77,14 @@ const invalid = (path: string, message: string): ValidationError =>
 function denormalize(value: AttributeValue, path: string, depth: number): unknown {
     if (typeof value === "number") {
         // JSON has neither, but `JSON.parse` reads a number too large for a double, such as `1e400`, as an infinity,
-        // and code in the hub can produce NaN, which @matter/types 0.18.0 would send, as it checks a number only
+        // and code in the hub can produce NaN, which @matter/types 0.18.1 would send, as it checks a number only
         // against the limits of its type (`validateBoundaries` in `TlvNumber.js`).
         if (!Number.isFinite(value)) {
             throw invalid(path, `${path} holds ${value}, which is not a Matter number`);
         }
         return value;
     }
-    // @matter/general 0.18.0 writes text as UTF-8 (`Bytes.fromString`), which has no form for a lone surrogate, and
+    // @matter/general 0.18.1 writes text as UTF-8 (`Bytes.fromString`), which has no form for a lone surrogate, and
     // puts U+FFFD in its place.
     if (typeof value === "string" && !value.isWellFormed()) {
         throw invalid(path, `${path} holds a string that is not valid Unicode`);
@@ -101,7 +101,7 @@ function denormalize(value: AttributeValue, path: string, depth: number): unknow
     if (Object.keys(value).some((key) => key.startsWith("$"))) {
         if (isTaggedInteger(value)) {
             const integer = BigInt(value.$integer);
-            // @matter/types 0.18.0: the schema of a field of up to 32 bits rejects a bigint, even a small one.
+            // @matter/types 0.18.1: the schema of a field of up to 32 bits rejects a bigint, even a small one.
             return integer >= MIN_SAFE && integer <= MAX_SAFE ? Number(integer) : integer;
         }
         if (isTaggedBytes(value)) {

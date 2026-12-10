@@ -235,7 +235,7 @@ describe("classifyDecommissioningError", () => {
             data: { nodeId, reason: "no-response" },
         },
         {
-            // What @matter/main 0.18.0 throws for a device that does not answer.
+            // What @matter/main 0.18.1 throws for a device that does not answer.
             title: "an abort caused by an unreachable device",
             sdkError: new AbortedError("aborted", { cause: new PeerUnreachableError(Millis(90_000)) }),
             type: NodeUnreachableError,
@@ -334,7 +334,7 @@ describe("classifyInteractionError", () => {
             data: { endpointId, reason: "no-response" },
         },
         {
-            // What @matter/main 0.18.0 throws from `read` and `write` on a session to a device that vanished.
+            // What @matter/main 0.18.1 throws from `read` and `write` on a session to a device that vanished.
             title: "the reason of the timeout, as it is",
             sdkError: expired,
             timedOut: true,
@@ -343,7 +343,7 @@ describe("classifyInteractionError", () => {
             data: { endpointId, reason: "no-response" },
         },
         {
-            // What @matter/main 0.18.0 throws from `invoke` on a session to a device that vanished.
+            // What @matter/main 0.18.1 throws from `invoke` on a session to a device that vanished.
             title: "an abort without a cause when the request timed out",
             sdkError: new AbortedError("aborted"),
             timedOut: true,

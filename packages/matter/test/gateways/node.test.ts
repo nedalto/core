@@ -23,7 +23,7 @@ import {
     NodeUnreachableError,
 } from "@nedalto/contract/node/errors.ts";
 
-import { fitLabel, MatterNodeGateway, toNodeConnection } from "../../src/gateways/node.ts";
+import { MatterNodeGateway, toNodeConnection } from "../../src/gateways/node.ts";
 import { RecordingBus } from "../helpers/bus.ts";
 import { QuietLogger } from "../helpers/logger.ts";
 import { type TestDevice, TestNetwork, untilConnected } from "../helpers/network.ts";
@@ -100,7 +100,7 @@ async function namesAfterAdding(t: TestContext, endpoint: Endpoint) {
     return new Map(controller.node.endpointsOf(nodeId)?.map(({ number, name }) => [number, name]));
 }
 
-// @matter/main 0.18.0: the server behavior refuses the cluster below a bridged device, and the base behavior
+// @matter/main 0.18.1: the server behavior refuses the cluster below a bridged device, and the base behavior
 // does not, which is how a device could have it at two levels of one chain.
 const bridgedOutlet = (id: string, number: number, nodeLabel?: string): Endpoint =>
     new Endpoint(OnOffPlugInUnitDevice.with(BridgedDeviceBasicInformationBehavior), {
@@ -131,28 +131,6 @@ describe("toNodeConnection", () => {
             assert.equal(toNodeConnection(state), connection);
         });
     }
-});
-
-describe("fitLabel", () => {
-    test("keeps a label of up to 32 bytes in UTF-8 as it is", () => {
-        for (const label of ["Kitchen light", "a".repeat(32), "é".repeat(16)]) {
-            assert.equal(fitLabel(label), label);
-        }
-    });
-
-    test("cuts a longer label at 32 bytes in UTF-8, counting bytes and not characters", () => {
-        assert.equal(fitLabel("a".repeat(40)), "a".repeat(32));
-        assert.equal(fitLabel("é".repeat(20)), "é".repeat(16));
-    });
-
-    test("cuts before a character that does not fit whole, a pair of surrogates included", () => {
-        assert.equal(fitLabel(`${"a".repeat(31)}é`), "a".repeat(31));
-        assert.equal(fitLabel(`${"a".repeat(30)}💡`), "a".repeat(30));
-    });
-
-    test("drops the white space that the cut leaves at the end", () => {
-        assert.equal(fitLabel(`${"a".repeat(30)}  bulb`), "a".repeat(30));
-    });
 });
 
 describe("MatterNodeGateway", () => {
@@ -190,12 +168,20 @@ describe("MatterNodeGateway", () => {
             device: { nodeLabel: "", productName: "   " },
             expected: "Matter Device",
         },
-        // @matter/node 0.18.0 measures the label of a device in UTF-16 units (`constraint.js`), so it takes twenty
-        // "é", which are 40 bytes of UTF-8.
         {
             title: "the label of the node, cut to the bytes that a name holds",
             device: { nodeLabel: "é".repeat(20) },
             expected: "é".repeat(16),
+        },
+        {
+            title: "the label of the node, cut before a character that does not fit whole",
+            device: { nodeLabel: `${"a".repeat(30)}💡` },
+            expected: "a".repeat(30),
+        },
+        {
+            title: "the label of the node, without the white space that the cut leaves at its end",
+            device: { nodeLabel: `${"a".repeat(31)} bulb` },
+            expected: "a".repeat(31),
         },
     ];
     for (const { title, device, expected } of nameCases) {
@@ -309,7 +295,7 @@ describe("MatterNodeGateway", () => {
         {
             force: false,
             title: "removes the fabric from the device",
-            // @matter/node 0.18.0: removing the fabric drops the connection before the peer starts going.
+            // @matter/node 0.18.1: removing the fabric drops the connection before the peer starts going.
             emitted: (nodeId: unknown) => [
                 { name: "$node:connection-changed", payload: { nodeId, connection: "reconnecting" } },
                 { name: "$node:deleted", payload: { nodeId } },
@@ -371,7 +357,7 @@ describe("MatterNodeGateway", () => {
     });
 
     test("decommission throws NodeUnreachableError and keeps the node when the device does not answer", async (t) => {
-        // @matter/protocol 0.18.0: the controller copies this when it is created, and gives up on a device that does
+        // @matter/protocol 0.18.1: the controller copies this when it is created, and gives up on a device that does
         // not answer after it, 90 seconds by default; the error is the same with a shorter wait.
         const timeout = PeerTimingParameters.defaults.defaultConnectionTimeout;
         PeerTimingParameters.defaults.defaultConnectionTimeout = Seconds(3);
@@ -490,7 +476,7 @@ describe("MatterNodeGateway", () => {
 
         const { nodeId } = await controller.node.commission(manualCode);
 
-        // @matter/node 0.18.0: `commission()` returns after the initial read, before the subscription is live.
+        // @matter/node 0.18.1: `commission()` returns after the initial read, before the subscription is live.
         assert.equal(controller.node.connectionOf(nodeId), "reconnecting");
         assert.equal((await connected).nodeId, nodeId);
     });
@@ -540,7 +526,7 @@ describe("MatterNodeGateway", () => {
         const [fabric] = device.env.get(FabricManager);
         assert.ok(fabric !== undefined);
 
-        // @matter/node 0.18.0: as a device does when another administrator removes the hub with `RemoveFabric`, which
+        // @matter/node 0.18.1: as a device does when another administrator removes the hub with `RemoveFabric`, which
         // the controller learns from the Leave event, over its subscription (`#onLeave` in `Peers.js`).
         await fabric.leave();
 
@@ -558,7 +544,7 @@ describe("MatterNodeGateway", () => {
 
     test("reports nothing of a device that the controller discovered and did not commission, also after a restart", async (t) => {
         const network = new TestNetwork(t);
-        // Commissionable while the other one is commissioned: @matter/node 0.18.0 discovers it then and keeps it as a
+        // Commissionable while the other one is commissioned: @matter/node 0.18.1 discovers it then and keeps it as a
         // peer.
         await network.startDevice();
         const { manualCode } = await network.startDevice();
@@ -590,7 +576,7 @@ describe("MatterNodeGateway", () => {
 
     test("list gives the nodes that the controller commissioned, and not a device that it only discovered", async (t) => {
         const network = new TestNetwork(t);
-        // Commissionable while the other one is commissioned: @matter/node 0.18.0 discovers it then and keeps it as a
+        // Commissionable while the other one is commissioned: @matter/node 0.18.1 discovers it then and keeps it as a
         // peer.
         await network.startDevice();
         const { manualCode } = await network.startDevice();
@@ -719,7 +705,7 @@ describe("MatterNodeGateway", () => {
         const { manualCode } = await network.startDevice();
         const { controller, bus } = await network.startController();
 
-        // @matter/node 0.18.0: the SDK reports the clusters of endpoint 0 changed several times meanwhile.
+        // @matter/node 0.18.1: the SDK reports the clusters of endpoint 0 changed several times meanwhile.
         const { nodeId } = await controller.node.commission(manualCode);
 
         assert.deepEqual(
