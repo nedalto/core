@@ -2,6 +2,7 @@ import "../src/sdk-config.ts";
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
+import { BasicInformation } from "@matter/main/clusters/basic-information";
 import { Binding } from "@matter/main/clusters/binding";
 import { ContentLauncher } from "@matter/main/clusters/content-launcher";
 import { DoorLock } from "@matter/main/clusters/door-lock";
@@ -80,6 +81,16 @@ describe("writeRequest", () => {
         );
     });
 
+    test("throws ValidationError for a text that fits its attribute in characters and not in bytes", () => {
+        // 17 characters in 34 bytes of UTF-8, for a NodeLabel of at most 32 in @matter/model 0.18.1.
+        const nodeLabel = attributeOf(BasicInformation, 0x0005);
+        const issues = issuesOf(() => writeRequest(ENDPOINT, BasicInformation, nodeLabel, "é".repeat(17), ON_PEER));
+        assert.deepEqual(
+            issues.map(({ path }) => path),
+            ["value"],
+        );
+    });
+
     const unsafe: { title: string; cluster: Cluster; attribute: number; value: AttributeValue }[] = [
         {
             title: "at the top of the safe range plus one",
@@ -119,7 +130,7 @@ describe("writeRequest", () => {
     });
 
     test("throws ValidationError naming a field of a bitmap that the request would change", () => {
-        // @matter/main 0.18.0: of the bitmaps that a client writes in the standard clusters, only this one has fields
+        // @matter/main 0.18.1: of the bitmaps that a client writes in the standard clusters, only this one has fields
         // wider than one bit. 5 does not fit the two bits of the cooling stage and would reach the device as 1, with a
         // heating stage that was not given.
         const configuration = attributeOf(Thermostat, 0x0009);
@@ -176,6 +187,20 @@ describe("invokeRequest", () => {
     const misfitArguments: { title: string; cluster: Cluster; command: number; args: AttributeValue }[] = [
         { title: "args for a command that takes none", cluster: OnOff, command: 0x01, args: { extra: 1 } },
         { title: "a mandatory field that is missing", cluster: Groups, command: 0x02, args: {} },
+        {
+            // 129 characters in 258 bytes of UTF-8, for a message text of at most 256 in @matter/model 0.18.1.
+            title: "a text that fits its field in characters and not in bytes",
+            cluster: Messages,
+            command: 0x00,
+            args: {
+                messageId: { $bytes: "000102030405060708090a0b0c0d0e0f" },
+                priority: 0,
+                messageControl: {},
+                startTime: null,
+                duration: null,
+                messageText: "é".repeat(129),
+            },
+        },
     ];
     for (const { title, cluster, command, args } of misfitArguments) {
         test(`throws ValidationError with the path for ${title}`, () => {
@@ -254,27 +279,8 @@ describe("invokeRequest", () => {
         );
     });
 
-    test("throws ValidationError for a text that the SDK would send with a length that does not fit", () => {
-        // 250 characters in 256 bytes, the most that the field takes, which @matter/types 0.18.0 sizes by characters.
-        // With the update to 0.18.1, which fixes it, this test fails: it goes with the check.
-        const messageText = "é".repeat(6) + "x".repeat(244);
-        const args = {
-            messageId: { $bytes: "000102030405060708090a0b0c0d0e0f" },
-            priority: 0,
-            messageControl: {},
-            startTime: null,
-            duration: null,
-            messageText,
-        };
-
-        assert.deepEqual(
-            issuesOf(() => invokeRequest(ENDPOINT, Messages, commandOf(Messages, 0x00), args)),
-            [{ path: "args", message: "args holds a text of 256 bytes in 250 characters, which the SDK cannot send" }],
-        );
-    });
-
     test("keeps numbers with decimals or beyond the safe range in fields with decimals", () => {
-        // @matter/main 0.18.0: the sizes of the branding of LaunchUrl are the only fields with decimals that the
+        // @matter/main 0.18.1: the sizes of the branding of LaunchUrl are the only fields with decimals that the
         // standard clusters take.
         const args = {
             contentUrl: "https://example.com",

@@ -15,6 +15,7 @@ import {
     StorageService,
     VendorId,
 } from "@matter/main";
+import { BasicInformationServer } from "@matter/main/behaviors/basic-information";
 import { BridgedDeviceBasicInformationServer } from "@matter/main/behaviors/bridged-device-basic-information";
 import { OnOffLightDevice } from "@matter/main/devices/on-off-light";
 import { OnOffPlugInUnitDevice } from "@matter/main/devices/on-off-plug-in-unit";
@@ -66,6 +67,12 @@ const bridgedInformation = (id: string, productName: string) => ({
     reachable: true,
 });
 
+// The root of a device that reports a longer label than Basic Information allows (32 bytes in @matter/model 0.18.1),
+// of up to 64 bytes.
+const LongLabelRoot = ServerNode.RootEndpoint.with(
+    BasicInformationServer.alter({ attributes: { nodeLabel: { max: 64 } } }),
+);
+
 /** Resolves once the node of the controller is connected, which it is not yet when its commissioning returns. */
 export async function untilConnected({ controller, bus }: TestController, nodeId: NodeId): Promise<void> {
     if (controller.node.connectionOf(nodeId) !== "connected") {
@@ -80,7 +87,7 @@ export async function untilConnected({ controller, bus }: TestController, nodeId
 export async function putToSleep(peer: ClientNode): Promise<void> {
     const address = peer.peerAddress;
     assert.ok(address !== undefined && peer.owner !== undefined);
-    // @matter/protocol 0.18.0: the sleep is made up in the registry of intermittently connected devices that the
+    // @matter/protocol 0.18.1: the sleep is made up in the registry of intermittently connected devices that the
     // fabric keeps, which is internal to the SDK; how a real long idle device checks in is not exercised.
     const icd = peer.owner.env.get(FabricManager).for(address.fabricIndex).icd;
     // No check-in arrives, so the key and counters are never used.
@@ -168,7 +175,7 @@ export class TestNetwork {
     async share({ device, manualCode }: TestDevice): Promise<string> {
         const other = await this.peer(manualCode);
         const { manualPairingCode } = await other.openEnhancedCommissioningWindow();
-        // @matter/protocol 0.18.0: with the same mock randomness, the device would draw the key of the first fabric
+        // @matter/protocol 0.18.1: with the same mock randomness, the device would draw the key of the first fabric
         // again for the second, and refuse it (`createCertificateSigningRequest` in `FailsafeContext.js`).
         const crypto = device.env.get(Crypto);
         assert.ok("entropic" in crypto);
@@ -240,7 +247,7 @@ export class TestNetwork {
         populate: (device: ServerNode) => Promise<unknown>,
     ): Promise<TestDevice> {
         const index = this.#hosts + 1;
-        const device = await ServerNode.create({
+        const device = await ServerNode.create(LongLabelRoot, {
             environment: this.environment(),
             id: `device-${index}`,
             // Distinct per device, so that they do not answer each other's discovery.

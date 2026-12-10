@@ -6,7 +6,7 @@ Status: Accepted
 
 The Matter controller notices what changes on the devices: their connection, their endpoints, their attributes, and the nodes that it deletes.
 Clients may hear only of the nodes and endpoints that the hub holds, and the controller cannot tell those apart.
-During a commissioning, @matter/node 0.18.0 reports changes of the node, of its connection and of its endpoints before the commissioning returns and the node is stored, when the node already counts as commissioned (`isCommissioned`).
+During a commissioning, @matter/node 0.18.1 reports changes of the node, of its connection and of its endpoints before the commissioning returns and the node is stored, when the node already counts as commissioned (`isCommissioned`).
 And a commissioning whose node cannot be stored leaves the device in the fabric until the hub takes it out again.
 
 ## Decision

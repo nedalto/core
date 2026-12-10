@@ -57,6 +57,12 @@ describe("configureEnvironment", () => {
         });
     }
 
+    test("leaves the payloads of messages out of the SDK log", () => {
+        configureEnvironment("/storage", new MemorySink(), { logLevel: LogLevel.Debug });
+
+        assert.equal(Logger.logPayloads, false);
+    });
+
     test("writes only what reaches the configured level", () => {
         const sink = new MemorySink();
         configureEnvironment("/storage", sink, { logLevel: LogLevel.Warn });

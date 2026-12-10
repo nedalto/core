@@ -1,5 +1,5 @@
 import "../sdk-config.ts";
-import { ObserverGroup } from "@matter/main";
+import { Bytes, ObserverGroup } from "@matter/main";
 import { BasicInformationClient } from "@matter/main/behaviors/basic-information";
 import { BridgedDeviceBasicInformationClient } from "@matter/main/behaviors/bridged-device-basic-information";
 import {
@@ -27,7 +27,6 @@ import { classifyCommissioningError, classifyDecommissioningError } from "../cla
 import { normalizeInteger } from "../normalize.ts";
 
 const QR_PREFIX = "MT:";
-const utf8 = new TextEncoder();
 
 const invalidSetupCode = (message: string, cause?: unknown): ValidationError =>
     new ValidationError(`Setup code ${message}`, {
@@ -51,18 +50,6 @@ export function toNodeConnection(state: NodeConnectionState): NodeConnection {
     }
 }
 
-/**
- * `label` cut to the `NAME_MAX_BYTES` bytes of UTF-8 that a name holds, and without white space at its end, which the
- * cut can leave.
- * A label holds no more (Matter Core 1.6.1 §7.19.2.40 counts a character string in octets of UTF-8, and NodeLabel
- * holds at most 32 in @matter/model 0.18.0), but a device can report a longer one: @matter/types 0.18.0 counts a
- * string in UTF-16 units, and checks the limit of one it decodes only when it cuts it at a U+001F (`TlvString.js`).
- */
-export const fitLabel = (label: string): string =>
-    // `encodeInto` writes only whole code points. Replace with `Bytes.truncateUtf8` with the update to
-    // @matter/general 0.18.1, which adds it.
-    label.slice(0, utf8.encodeInto(label, new Uint8Array(NAME_MAX_BYTES)).read).trimEnd();
-
 const nonBlank = (value: string | undefined): string | undefined => value?.trim() || undefined;
 
 // The label of the nearest endpoint, from `endpoint` up, whose Bridged Device Basic Information gives one, so that the
@@ -85,8 +72,14 @@ function labelOf(peer: ClientNode, endpoint: Endpoint): string {
     return nonBlank(basic.nodeLabel) ?? nonBlank(basic.productName) ?? "Matter Device";
 }
 
-// The name that the hub gives the endpoint, until a client renames it.
-const defaultName = (peer: ClientNode, endpoint: Endpoint): string => fitLabel(labelOf(peer, endpoint));
+// The name that the hub gives the endpoint, until a client renames it: its label, cut to the bytes of UTF-8 that a name
+// holds and without the white space that the cut can leave at its end.
+// A label holds no more (Matter Core 1.6.1 §7.19.2.40 counts a character string in octets of UTF-8, and NodeLabel holds
+// at most 32 in @matter/model 0.18.1), but a device can report a longer one: @matter/types 0.18.1 checks the length of
+// a string it decodes only when it cuts it at a U+001F (`TlvString.js`), and @matter/node 0.18.1 keeps what a peer
+// reports without checking it (`DatasourceCache.js`).
+const defaultName = (peer: ClientNode, endpoint: Endpoint): string =>
+    Bytes.truncateUtf8(labelOf(peer, endpoint), NAME_MAX_BYTES).trimEnd();
 
 interface ObservedPeer {
     readonly observers: ObserverGroup;
@@ -107,7 +100,7 @@ export class MatterNodeGateway implements NodeGateway {
         this.#logger = logger;
         this.#bus = bus;
         this.#controller = controller;
-        // @matter/node 0.18.0: the peers restored from storage join the collection as it is created, before it can be
+        // @matter/node 0.18.1: the peers restored from storage join the collection as it is created, before it can be
         // observed. It also holds the devices discovered and not commissioned, which have no address.
         for (const peer of controller.peers) {
             this.#observePeer(peer);
@@ -117,7 +110,7 @@ export class MatterNodeGateway implements NodeGateway {
         this.#collectionObservers.on(controller.peers.added, (peer) => {
             this.#observePeer(peer);
         });
-        // @matter/node 0.18.0: a peer leaves this set when it is destroyed, also while the controller closes, which is
+        // @matter/node 0.18.1: a peer leaves this set when it is destroyed, also while the controller closes, which is
         // why `close()` comes first.
         this.#collectionObservers.on(controller.peers.deleted, (peer) => {
             const nodeId = this.#nodeIdOf(peer);
@@ -149,7 +142,7 @@ export class MatterNodeGateway implements NodeGateway {
         }
 
         // From here the device belongs to the fabric: a failure below leaves it there, unknown to the caller.
-        // @matter/node 0.18.0: for a newly commissioned peer, `commission()` returns after the initial read of
+        // @matter/node 0.18.1: for a newly commissioned peer, `commission()` returns after the initial read of
         // the peer's structure (unless `autoStateInitialize` is false), so its endpoints and Basic Information
         // are already available.
         const nodeId = this.#nodeIdOf(peer);
@@ -165,7 +158,7 @@ export class MatterNodeGateway implements NodeGateway {
         const peer = this.#peer(nodeId);
         try {
             // `delete()` forgets the node without contacting the device; `decommission()` removes our fabric from it.
-            // @matter/node 0.18.0: both delete the peer, and with it report it deleted, before they return.
+            // @matter/node 0.18.1: both delete the peer, and with it report it deleted, before they return.
             await (force ? peer.delete() : peer.decommission());
         } catch (error) {
             throw classifyDecommissioningError(nodeId, error);
@@ -174,7 +167,7 @@ export class MatterNodeGateway implements NodeGateway {
     }
 
     list(): readonly NodeId[] {
-        // The address that `peerOf` reads too, so that every node listed resolves. @matter/node 0.18.0 sets it when it
+        // The address that `peerOf` reads too, so that every node listed resolves. @matter/node 0.18.1 sets it when it
         // commissions a device (`CommissioningClient`): one that was discovered and never commissioned has none.
         return [...this.#controller.peers].flatMap((peer) => nodeIdOf(peer) ?? []);
     }
@@ -186,7 +179,7 @@ export class MatterNodeGateway implements NodeGateway {
 
     getInfo(nodeId: NodeId): NodeInfo | null {
         const peer = this.#peer(nodeId);
-        // @matter/node 0.18.0: until then the node has no Basic Information to read.
+        // @matter/node 0.18.1: until then the node has no Basic Information to read.
         if (!peer.lifecycle.isSeeded) {
             return null;
         }
@@ -215,7 +208,7 @@ export class MatterNodeGateway implements NodeGateway {
     }
 
     #observePeer(peer: ClientNode): void {
-        // @matter/general 0.18.0: a group holds on to what it observes until it is closed, so each peer has its own,
+        // @matter/general 0.18.1: a group holds on to what it observes until it is closed, so each peer has its own,
         // which goes when the peer does.
         const observers = new ObserverGroup();
         this.#peers.set(peer, { observers, nodeId: undefined });
@@ -272,7 +265,7 @@ export class MatterNodeGateway implements NodeGateway {
     }
 
     #deviceEndpoints(nodeId: NodeId, peer: ClientNode): DeviceEndpoint[] {
-        // @matter/node 0.18.0: `endpoints` indexes the whole tree, unlike `parts`, which holds only the direct children
+        // @matter/node 0.18.1: `endpoints` indexes the whole tree, unlike `parts`, which holds only the direct children
         // and would miss what a bridge exposes.
         return peer.endpoints
             .filter(isExposed)
@@ -280,7 +273,7 @@ export class MatterNodeGateway implements NodeGateway {
     }
 
     #commissioningOptions(setupCode: string): CommissioningClient.CommissioningOptions {
-        // @matter/node 0.18.0: `pairingCode` is read as a manual pairing code, so a QR payload is decoded here.
+        // @matter/node 0.18.1: `pairingCode` is read as a manual pairing code, so a QR payload is decoded here.
         // The manual code is decoded too, so that a mistyped one is refused before the SDK is reached.
         if (!setupCode.startsWith(QR_PREFIX)) {
             try {

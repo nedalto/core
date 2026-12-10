@@ -75,7 +75,7 @@ export class MatterController implements Controller {
     }
 
     async start(): Promise<void> {
-        // @matter/node 0.18.0: `ControllerBehavior` is what lets the node discover and commission devices, and the
+        // @matter/node 0.18.1: `ControllerBehavior` is what lets the node discover and commission devices, and the
         // root without Groupcast keeps the hub from offering itself as a device that receives group messages.
         // Commissioning is disabled so that the hub never advertises itself as a commissionable device; the
         // behavior only does it by itself while every fabric of the node is one it controls.
@@ -85,11 +85,11 @@ export class MatterController implements Controller {
             id: NODE_ID,
             basicInformation: { ...BASIC_INFORMATION, ...this.#version },
             commissioning: { enabled: false },
-            // @matter/node 0.18.0: the label of our fabric on the devices, "matter.js" by default, which the SDK
+            // @matter/node 0.18.1: the label of our fabric on the devices, "matter.js" by default, which the SDK
             // sets on each peer once, after its first subscription.
             controller: { adminFabricLabel: BASIC_INFORMATION.vendorName },
         });
-        // @matter/node 0.18.0: the peers are read from storage on first access and start connecting when the server
+        // @matter/node 0.18.1: the peers are read from storage on first access and start connecting when the server
         // goes online, so the gateway observes them before `start()`.
         const node = new MatterNodeGateway(this.#logger, this.#bus, server);
         const endpoint = new MatterEndpointGateway(this.#bus, server);
@@ -106,7 +106,7 @@ export class MatterController implements Controller {
         }
         this.#open = undefined;
 
-        // @matter/node 0.18.0: closing the server takes every peer offline, destroys its endpoints and reports it
+        // @matter/node 0.18.1: closing the server takes every peer offline, destroys its endpoints and reports it
         // deleted, which the gateway would pass on as the deletion of every node, and the hub would forget them all.
         open.node.close();
         open.endpoint.close();

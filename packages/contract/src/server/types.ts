@@ -80,7 +80,7 @@ export interface MethodMap {
 
     /**
      * Removes the node from the fabric and from the hub, and waits for the device as long as the Matter SDK does: up to
-     * about 90 s for one that is off (`defaultConnectionTimeout` in @matter/protocol 0.18.0).
+     * about 90 s for one that is off (`defaultConnectionTimeout` in @matter/protocol 0.18.1).
      * With `force` the node is removed without contacting the device, which keeps the fabric until it is factory reset:
      * until then, commissioning it again fails with `already-commissioned`.
      */

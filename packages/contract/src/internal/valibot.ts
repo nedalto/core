@@ -41,7 +41,7 @@ export const roomIdSchema = v.custom<RoomId>(isRoomId, "must be a room id");
 /**
  * A name holds what a Matter label holds, since the default names of endpoints come from labels: Matter Core 1.6.1
  * §7.19.2.40 makes a character string UTF-8 octets and forbids producing one with U+001F, and NodeLabel holds at
- * most 32 (@matter/model 0.18.0). A blank name counts as none, as a blank label does for the node gateway.
+ * most 32 (@matter/model 0.18.1). A blank name counts as none, as a blank label does for the node gateway.
  */
 export const nameSchema = v.pipe(
     v.string(),

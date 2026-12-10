@@ -92,7 +92,7 @@ export function parseClientMessage(text: string): ParseOutcome {
     return { request: message };
 }
 
-// @matter/general 0.18.0: `MatterError` leaves `name` as "Error", so it is the class that says which error it is.
+// @matter/general 0.18.1: `MatterError` leaves `name` as "Error", so it is the class that says which error it is.
 const describeCause = (cause: unknown): string =>
     cause instanceof Error ? `${cause.constructor.name}: ${cause.message}` : String(cause);
 

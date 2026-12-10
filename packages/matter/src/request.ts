@@ -6,7 +6,6 @@ import {
     ClusterId,
     EndpointNumber,
     FabricIndex,
-    TlvCodec,
     TlvOfModel,
     type TlvSchema,
     type TlvStream,
@@ -35,7 +34,7 @@ export function readRequest(endpoint: number, clusterId: number, attributeId: nu
                 },
             ],
         }),
-        // @matter/node 0.18.0: `ClientNodeInteraction.read` documents this as the way to always receive the
+        // @matter/node 0.18.1: `ClientNodeInteraction.read` documents this as the way to always receive the
         // values; otherwise it adds the versions it has cached and the device leaves out the clusters that did not
         // change. `injectVersionFilters` only adds them to the clusters that `ReadScope` finds relevant, which
         // excludes a path that names one attribute, as this one does.
@@ -57,7 +56,7 @@ function assertIntegerFields(streams: readonly (TlvStream | undefined)[], path: 
         if (!integer || typeof value !== "number") {
             continue;
         }
-        // @matter/types 0.18.0: the schema of an integer accepts a number with decimals, which the request keeps as
+        // @matter/types 0.18.1: the schema of an integer accepts a number with decimals, which the request keeps as
         // given until it is written, without the decimals (https://github.com/matter-js/matter.js/issues/5036).
         if (!Number.isInteger(value)) {
             throw invalid(path, `${path} holds ${value} for an integer field`);
@@ -108,7 +107,7 @@ function lostIn(given: unknown, carried: unknown, at: string): string | undefine
     return given === carried ? undefined : at;
 }
 
-// @matter/types 0.18.0: a struct passes its check with fields it does not have and leaves them out of the request, and
+// @matter/types 0.18.1: a struct passes its check with fields it does not have and leaves them out of the request, and
 // a bitmap has no check of its own: it takes from an object only its flags, so a number goes as no flag at all, and the
 // number of a field wider than one bit as it is, into the bits of the next fields (`validate` in `TlvObject.js`,
 // `encodeInternal` in `BitmapSchema.js`).
@@ -119,7 +118,7 @@ function assertCarried(given: unknown, carried: unknown, path: "value" | "args")
     }
 }
 
-// The device sets the fabric index of each entry itself (ADR 0003). @matter/types 0.18.0: the schema of the entry
+// The device sets the fabric index of each entry itself (ADR 0003). @matter/types 0.18.1: the schema of the entry
 // requires it and the request leaves it out (`forWriteInteraction` in `TlvObject.js`); `FabricIndex.OMIT_FABRIC` passes
 // the check and is never sent (`FabricIndex.js`).
 function withFabricIndex(value: unknown, fabricIndexOnPeer: FabricIndex | undefined): unknown {
@@ -162,12 +161,12 @@ export function writeRequest(
     let carried: unknown;
     try {
         const schema = TlvOfModel(attribute);
-        // @matter/protocol 0.18.0: `Write()` does not check a value against the type of the attribute, so
+        // @matter/protocol 0.18.1: `Write()` does not check a value against the type of the attribute, so
         // that a string for a number only fails once the request is sent, and then not as a validation error.
         schema.validate(sdkValue);
         carried = carriedOf(schema, sdkValue);
         request = Write(
-            // @matter/protocol 0.18.0: by default a list goes as its replacement and then entry by entry, which the
+            // @matter/protocol 0.18.1: by default a list goes as its replacement and then entry by entry, which the
             // device applies one by one, so an entry it refuses leaves the others written; whole, it applies or refuses
             // the list as one, and only one too large for a message is still split (`InteractionMessenger.js`).
             { chunkLists: false },
@@ -182,24 +181,6 @@ export function writeRequest(
     );
     assertCarried(given, carried, "value");
     return request;
-}
-
-// @matter/types 0.18.0 sizes the length of a text by its UTF-16 units and writes its UTF-8 bytes, so a text of up to
-// 255 units and more bytes goes with a length that does not fit (`TlvString.js`). Remove with the update to 0.18.1,
-// which fixes it (https://github.com/matter-js/matter.js/pull/4995). Only a command takes a text that long.
-function assertTextFields(streams: readonly (TlvStream | undefined)[], path: "args"): void {
-    for (const { typeLength, value } of streams.flatMap((stream) => stream ?? [])) {
-        if (typeLength.type !== TlvType.Utf8String || typeof value !== "string") {
-            continue;
-        }
-        const bytes = Buffer.byteLength(value);
-        if (TlvCodec.getUIntTlvLength(bytes) !== typeLength.length) {
-            throw invalid(
-                path,
-                `${path} holds a text of ${bytes} bytes in ${value.length} characters, which the SDK cannot send`,
-            );
-        }
-    }
 }
 
 /**
@@ -218,9 +199,10 @@ export function invokeRequest(endpoint: number, cluster: Cluster, command: Comma
     } catch (error) {
         throw invalid("args", "args do not fit the fields of the command", error);
     }
-    const streams = request.invokeRequests.map(({ commandFields }) => commandFields);
-    assertIntegerFields(streams, "args");
-    assertTextFields(streams, "args");
+    assertIntegerFields(
+        request.invokeRequests.map(({ commandFields }) => commandFields),
+        "args",
+    );
     assertCarried(fields, carried, "args");
     return request;
 }

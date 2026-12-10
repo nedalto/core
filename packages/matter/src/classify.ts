@@ -37,7 +37,7 @@ import {
 
 /** The contract error for what the SDK threw while commissioning, which keeps it as the `cause`. */
 export function classifyCommissioningError(error: unknown): AppError {
-    // @matter/node 0.18.0: `NoDiscoveryTransportError` and `DiscoveryIncompleteError` are subtypes of `DiscoveryError`,
+    // @matter/node 0.18.1: `NoDiscoveryTransportError` and `DiscoveryIncompleteError` are subtypes of `DiscoveryError`,
     // so they go first: a hub without scanners is not something a client can act on, and a device that was found
     // but whose attempts did not finish was not missing.
     if (error instanceof NoDiscoveryTransportError) {
@@ -52,7 +52,7 @@ export function classifyCommissioningError(error: unknown): AppError {
     if (error instanceof DiscoveryAggregateError) {
         // The manual code carries 4 bits of the discriminator, so the passcode may have been rejected by another
         // device in pairing mode: the hub knows it was rejected, not that it was mistyped.
-        // @matter/node 0.18.0: the errors of an aggregate may wrap the `PasscodeMismatchError` as a cause.
+        // @matter/node 0.18.1: the errors of an aggregate may wrap the `PasscodeMismatchError` as a cause.
         const rejected = error.errors.every((cause) => causedBy(cause, PasscodeMismatchError));
         return new CommissioningFailedError(rejected ? "passcode-rejected" : "pairing-failed", error);
     }
@@ -62,7 +62,7 @@ export function classifyCommissioningError(error: unknown): AppError {
     if (error instanceof MaximumCommissionedFabricsReachedError) {
         return new CommissioningRejectedError("fabric-table-full", error);
     }
-    // @matter/protocol 0.18.0: a step throws a timeout as it is, and `OperativeConnectionFailedError` wraps the one of
+    // @matter/protocol 0.18.1: a step throws a timeout as it is, and `OperativeConnectionFailedError` wraps the one of
     // the operational reconnection as its cause.
     if (causedBy(error, CommissioningTimeoutError, TimeoutError)) {
         return new CommissioningFailedError("pairing-failed", error);
@@ -78,7 +78,7 @@ function unreachableReason(
     if (causedBy(error, IcdPeerAsleepError)) {
         return "asleep";
     }
-    // @matter/protocol 0.18.0: a peer that cannot be reached fails the operation with an `AbortedError` whose cause
+    // @matter/protocol 0.18.1: a peer that cannot be reached fails the operation with an `AbortedError` whose cause
     // is a `PeerUnreachableError`, a subtype of `TransientPeerCommunicationError`.
     if (causedBy(error, NoResponseTimeoutError, TransientPeerCommunicationError)) {
         return "no-response";
@@ -92,11 +92,11 @@ export function classifyDecommissioningError(nodeId: NodeId, error: unknown): Ap
     if (reason !== undefined) {
         return new NodeUnreachableError(nodeId, reason, error);
     }
-    // @matter/node 0.18.0: the SDK refuses a second operation on a node that has one running.
+    // @matter/node 0.18.1: the SDK refuses a second operation on a node that has one running.
     if (error instanceof FabricOperationInProgressError) {
         return new DecommissioningRejectedError(nodeId, "in-progress", error);
     }
-    // @matter/node 0.18.0: the SDK has already deleted the node, e.g. because the device left the fabric.
+    // @matter/node 0.18.1: the SDK has already deleted the node, e.g. because the device left the fabric.
     if (error instanceof DestroyedDependencyError) {
         return new NodeNotFoundError(nodeId, error);
     }
@@ -115,7 +115,7 @@ export function classifyInteractionError(
     error: unknown,
     timedOut: boolean,
 ): AppError {
-    // @matter/main 0.18.0: when the abort signal of a request fires, the SDK throws its reason as it is, an
+    // @matter/main 0.18.1: when the abort signal of a request fires, the SDK throws its reason as it is, an
     // `AbortedError` without a cause, or one caused by the reason, depending on the operation and the session.
     const reason = unreachableReason(error) ?? (timedOut ? "no-response" : undefined);
     if (reason !== undefined) {
@@ -124,7 +124,7 @@ export function classifyInteractionError(
     return new IntegrationError("Interaction failed", { cause: error, data: { endpointId, clusterId, ...target } });
 }
 
-// @matter/protocol 0.18.0: a device answers a request on a path it does not serve with the status of the first
+// @matter/protocol 0.18.1: a device answers a request on a path it does not serve with the status of the first
 // level missing, and a write to an attribute it serves read-only with UnsupportedWrite.
 const MISSING = new Set([Status.UnsupportedEndpoint, Status.UnsupportedCluster]);
 

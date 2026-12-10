@@ -26,7 +26,7 @@ A value is invalid params when:
 - It has an object with another key that starts with `$`, or a tag that is not in its canonical form.
 - It holds a string that is not valid Unicode, or a number too large for a double, such as `1e400`.
 - It is nested more than 32 levels deep, counting each array and object, tags included; no field of the clusters of Matter nests more than 6.
-- It does not fit the type of its field, or would not reach the device as given: an integer field takes no decimals and no untagged number beyond the safe range, which JSON has already rounded, and a struct takes no field that it does not have.
+- It does not fit the type of its field, or would not reach the device as given: an integer field takes no decimals and no untagged number beyond the safe range, which JSON has already rounded, the length of a text field counts its bytes in UTF-8, as that of a name does, and a struct takes no field that it does not have.
 
 The `path` of the issue is the parameter, `value` or `args`, and its `message` says what is wrong.
 
