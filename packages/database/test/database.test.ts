@@ -119,6 +119,23 @@ describe("createSqliteDatabase", () => {
         assert.equal(raw.prepare("PRAGMA user_version").get()?.user_version, 0);
     });
 
+    test("fails start() with an InternalError when the schema is newer than its migrations", async (context) => {
+        const path = temporaryDatabasePath(context);
+        const latest = MIGRATIONS.at(-1)?.version ?? 0;
+        const raw = new DatabaseSync(path);
+        raw.exec(`PRAGMA user_version = ${latest + 1};`);
+        defer(context, () => raw.close());
+        const database = createSqliteDatabase(path, new RecordingLogger());
+        defer(context, () => database.stop());
+
+        await assert.rejects(database.start(), (error) => {
+            assert.ok(error instanceof InternalError);
+            assert.equal(error.code, "INTERNAL_ERROR");
+            assert.deepEqual(error.data, { version: latest + 1, latestVersion: latest });
+            return true;
+        });
+    });
+
     test("fails start() with the native error when the file is not a database", async (context) => {
         const path = temporaryDatabasePath(context);
         writeFileSync(path, "this is not a SQLite database file");

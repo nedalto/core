@@ -25,6 +25,8 @@ npm run --workspaces type
 npm run --workspaces test
 ```
 
+To run the hub from the sources, set `NEDALTO_AUTH_TOKEN` and the other variables of the [configuration](docs/configuration.md) in `apps/hub/.env` and run `npm run --workspace=@nedalto/hub start`.
+
 ## License
 
 [EUPL-1.2](LICENSE)

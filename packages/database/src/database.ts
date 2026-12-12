@@ -17,6 +17,7 @@ import { SqliteTransactor } from "./transactor.ts";
 
 /**
  * The database: `start()` opens the file and applies the pending migrations, `stop()` closes it.
+ * `start()` rejects with `InternalError` a file whose schema is newer than the last migration.
  * The transactor and the repositories are available between `start()` and `stop()`.
  */
 export interface Database extends Lifecycle {
@@ -103,6 +104,13 @@ class SqliteDatabase implements Database {
 
     #migrate(connection: DatabaseSync, transactor: SqliteTransactor): void {
         const current = readUserVersion(connection);
+        const latest = MIGRATIONS.at(-1)?.version ?? 0;
+        if (current > latest) {
+            throw new InternalError(
+                `Schema version ${current} of the database is newer than ${latest}, the latest this hub knows`,
+                { data: { version: current, latestVersion: latest } },
+            );
+        }
         for (const migration of MIGRATIONS.filter(({ version }) => version > current)) {
             try {
                 // Atomic, so an interrupted migration never leaves a version half applied.

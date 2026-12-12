@@ -6,5 +6,9 @@
   {
     "label": "Test",
     "command": "npm run --workspaces test"
+  },
+  {
+    "label": "Hub start",
+    "command": "npm run --workspace=@nedalto/hub start"
   }
 ]

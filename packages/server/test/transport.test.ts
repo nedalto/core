@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { createServer, type Server } from "node:http";
+import { connect as connectTcp } from "node:net";
 import { describe, test } from "node:test";
 
 import { WebSocket as WsWebSocket } from "ws";
@@ -274,6 +275,36 @@ describe("WebSocketTransport", () => {
         await transport.stop();
 
         assert.equal((await client.closed).code, 1001);
+    });
+
+    test("stop() destroys, within 2 s of closing it, a connection whose client does not answer the close", async (context) => {
+        const { transport } = await startTransport(context);
+        const mute = new WsWebSocket(`ws://127.0.0.1:${transport.port}/?v=1`, [SUBPROTOCOL, TOKEN]);
+        context.after(() => mute.terminate());
+        await once(mute, "open");
+        // A paused client reads nothing, so it never sees the close, as a phone that went to sleep.
+        mute.pause();
+        context.mock.timers.enable({ apis: ["setTimeout"] });
+
+        const stopped = transport.stop();
+        context.mock.timers.tick(2_000);
+
+        await stopped;
+    });
+
+    test("stop() closes a connection whose request never ends its headers", async (context) => {
+        const { transport, connect } = await startTransport(context);
+        const socket = connectTcp(transport.port, "127.0.0.1");
+        context.after(() => socket.destroy());
+        await once(socket, "connect");
+        socket.write("GET / HTTP/1.1\r\nHost: hub\r\n");
+        // A connection opened after it, and served, shows that the hub has read those headers.
+        await (await connect()).call("room.list");
+        const closed = once(socket, "close");
+
+        await transport.stop();
+
+        await closed;
     });
 
     test("stop() unsubscribes from the bus", async (context) => {

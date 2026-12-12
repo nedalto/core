@@ -14,9 +14,17 @@ Resolving them creates no directory and reads no file.
 | `NEDALTO_STORAGE_PATH` | `~/.nedalto/storage` | Directory where the hub persists its state.            |
 | `NEDALTO_LOG_PATH`     | `~/.nedalto/log`     | Directory where the log files are written and rotated. |
 
+The hub creates the storage and log directories when it starts, if they do not exist.
+Under the storage path it keeps `hub.db`, its database, and `matter/`, the state of the Matter controller.
+The storage directory it creates can be opened only by the user that runs the hub, because the Matter storage keeps the private keys of the hub's fabric; restrict one you create yourself the same way, with `chmod 700`.
+Under the log path it writes `hub.log`, its own log, and `matter/hub.log`, the log of the Matter SDK.
+Rotated files are named `YYYYMMDD-HHmm-N-hub.log`, with `N` counting from 1, and `hub.log.txt` lists them so that the oldest are deleted past `maxFiles`; a rotated file missing from that list is never deleted.
+
 Back up and restore the `NEDALTO_STORAGE_PATH` directory as a whole.
 The hub names devices after the ids that the Matter storage in it gave them, so a part restored from another moment can name the wrong devices.
 The hub does not start when its database holds devices and its Matter storage none, as after restoring one without the other: restore the whole directory from one backup.
+Without a backup, start over: move `hub.db` away and commission each device again, through a commissioning window that another of its controllers opens or after a factory reset, which takes it out of every other one too.
+Nor does the hub start when its database has a newer schema than it knows, as after going back to an earlier version of the hub: update the hub again, or restore the whole directory from a backup made before the update.
 
 The token has no default and none is generated.
 It must be at least 8 characters long.
@@ -25,6 +33,7 @@ Generate it at random, for instance with `node -p "crypto.randomBytes(16).toStri
 
 ## Configuration file
 
+The file is `hub.json` in `NEDALTO_CONFIG_PATH`.
 A JSON object.
 A missing file is the same as `{}`, which gives the default of every field below.
 A file that cannot be read, that is not valid JSON, or that is JSON but not an object (an array, `null` or a primitive), is rejected.
@@ -69,3 +78,14 @@ Of the requests that fail, the log has at `error` the unexpected ones, at `warn`
 
 The name of the network interface to use, for example `"eth0"`.
 Leave it out to use every interface.
+
+## Stopping the hub
+
+`SIGINT` and `SIGTERM` stop the hub: it stops its components, closes the log files and exits with code 0.
+Clients have 2 seconds to close their connections; one that does not answer, such as a phone that went to sleep, is disconnected.
+A second signal while it stops is ignored.
+A signal that arrives while the hub is still starting stops it as soon as it has started.
+While Node is still loading the hub, before it opens anything, a signal ends it at once instead.
+
+The hub exits with code 1 if the environment or the configuration file is invalid, or if it cannot start.
+The error is written to stderr, and to `hub.log` when the log file was already open.
