@@ -49,6 +49,7 @@ const loggerConfigSchema = strictSection({
         v.pipe(v.number(), v.integer("maxFiles must be an integer"), v.minValue(1, "maxFiles must be >= 1")),
         5,
     ),
+    matterPayloads: v.optional(v.boolean(), false),
 });
 
 export type LoggerConfig = v.InferOutput<typeof loggerConfigSchema>;

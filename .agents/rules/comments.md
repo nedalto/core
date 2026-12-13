@@ -1,6 +1,7 @@
 ---
 paths:
-  - "{packages,apps}/*/{src,test}/**/*.ts"
+  - "{packages,apps}/*/*.ts"
+  - "{packages,apps}/*/{src,test,e2e}/**/*.ts"
 ---
 
 # Comments

@@ -48,3 +48,32 @@ jobs:
           node-version-file: package.json
       - run: npm ci
       - run: npm run --workspaces test
+
+  hub:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+      - run: npm ci
+      - run: npm run --workspace=@nedalto/hub build
+      - run: npm pack --workspace=@nedalto/hub --pack-destination "$RUNNER_TEMP"
+      # Installed outside the repository, where the workspace's node_modules cannot supply what the manifest lacks.
+      - run: npm install --global --prefix "$RUNNER_TEMP/host" "$RUNNER_TEMP"/nedalto-hub-*.tgz
+      - run: npm run --workspace=@nedalto/hub e2e
+        # Below the job's: a job that times out is cancelled, and the upload below runs only after a failure.
+        timeout-minutes: 7
+        env:
+          E2E_HUB_BIN: ${{ runner.temp }}/host/bin/nedalto-hub
+          # Where the suite makes its directories, which a test that fails keeps for the artifact below.
+          TMPDIR: ${{ runner.temp }}
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e
+          path: ${{ runner.temp }}/nedalto-e2e-*
+          if-no-files-found: ignore

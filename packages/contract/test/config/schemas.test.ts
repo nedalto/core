@@ -7,7 +7,7 @@ import { issuesOf, rejectedPaths } from "../helpers/validation.ts";
 
 const DEFAULTS = {
     server: { port: 8080 },
-    logger: { level: "info", maxFileSize: "10M", maxFiles: 5 },
+    logger: { level: "info", maxFileSize: "10M", maxFiles: 5, matterPayloads: false },
     matter: {},
 };
 
@@ -85,6 +85,22 @@ describe("validateConfig", () => {
         }
     });
 
+    test("accepts whether to log the payloads of Matter messages", () => {
+        for (const matterPayloads of [true, false]) {
+            assert.equal(validateConfig({ logger: { matterPayloads } }).logger.matterPayloads, matterPayloads);
+        }
+    });
+
+    test("rejects a matterPayloads that is not a boolean", () => {
+        for (const matterPayloads of ["true", 1, null]) {
+            assert.deepEqual(
+                rejectedPaths(validateConfig, { logger: { matterPayloads } }),
+                ["logger.matterPayloads"],
+                String(matterPayloads),
+            );
+        }
+    });
+
     test("accepts a network interface name", () => {
         assert.equal(validateConfig({ matter: { networkInterface: "eth0" } }).matter.networkInterface, "eth0");
     });
@@ -103,7 +119,7 @@ describe("validateConfig", () => {
         assert.deepEqual(issuesOf(validateConfig, { logger: { maxsize: "10M" } }), [
             {
                 path: "logger.maxsize",
-                message: 'unknown key "maxsize", expected one of: level, maxFileSize, maxFiles',
+                message: 'unknown key "maxsize", expected one of: level, maxFileSize, maxFiles, matterPayloads',
             },
         ]);
     });
