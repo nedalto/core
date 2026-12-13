@@ -19,7 +19,7 @@ To distribute it, `apps/hub` is an npm package:
 - `apps/hub/package.json` is the manifest of the package: it declares the `nedalto-hub` command, ships `dist`, has the workspace packages among its `devDependencies`, and as its `dependencies` repeats those that the workspace packages declare outside the workspace, with the same ranges, which `apps/hub/test/package.test.ts` checks.
   It stays `private`, which stops only `npm publish`.
 - `packages/matter/src/sdk-config.ts` is a chunk of its own, which `main.js` imports before any module of the SDK, and the build fails unless the chunk holds that module alone.
-- `npm pack` makes the package and `npm install --global` installs it; CI installs it outside the repository and runs the command.
+- `npm pack` makes the package and `npm install --global` installs it; CI installs it outside the repository and runs the end-to-end suite against the installed command.
 
 ## Alternatives
 

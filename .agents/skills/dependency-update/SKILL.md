@@ -15,7 +15,7 @@ A runtime dependency, or any release of a 0.x package, where a minor version may
 2. For each breaking change, deprecation or behavior change, search the code for what it touches.
 3. Adapt what the update breaks in the same pull request, so `main` never fails.
 4. Note what the update makes unnecessary or simpler (a workaround it fixes, code a new feature replaces) and propose it as a separate pull request.
-5. Run the verification.
+5. Run the verification, and the end-to-end suite when a runtime dependency or rolldown changed.
 6. Report what affects this repository, what was adapted and what follow-up is proposed.
 
 ## Matter SDK

@@ -34,6 +34,16 @@ Before calling a change done, review its diff as a reviewer would: every changed
 
 `npm run format` and `npm run lint:fix` fix what they can.
 
+The end-to-end suite runs separately and needs IPv6, which Matter requires.
+It runs against `dist/main.js`, so build first:
+
+```sh
+npm run --workspace=@nedalto/hub build
+npm run --workspace=@nedalto/hub e2e
+```
+
+CI runs it in the `hub` job, against the command installed from the packed tarball.
+
 ## Documentation
 
 - Why code is the way it is: a short comment next to it.

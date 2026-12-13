@@ -64,11 +64,16 @@ jobs:
       - run: npm pack --workspace=@nedalto/hub --pack-destination "$RUNNER_TEMP"
       # Installed outside the repository, where the workspace's node_modules cannot supply what the manifest lacks.
       - run: npm install --global --prefix "$RUNNER_TEMP/host" "$RUNNER_TEMP"/nedalto-hub-*.tgz
-      # Without a token the hub exits with 1 once all of its modules have loaded: a missing dependency, or an SDK
-      # configured too late, makes it fail before that.
-      - name: smoke
-        run: |
-          code=0
-          output=$("$RUNNER_TEMP/host/bin/nedalto-hub" 2>&1) || code=$?
-          echo "$output"
-          [ "$code" -eq 1 ] && grep -q "Auth token must not be empty" <<< "$output"
+      - run: npm run --workspace=@nedalto/hub e2e
+        # Below the job's: a job that times out is cancelled, and the upload below runs only after a failure.
+        timeout-minutes: 7
+        env:
+          E2E_HUB_BIN: ${{ runner.temp }}/host/bin/nedalto-hub
+          # Where the suite makes its directories, which a test that fails keeps for the artifact below.
+          TMPDIR: ${{ runner.temp }}
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e
+          path: ${{ runner.temp }}/nedalto-e2e-*
+          if-no-files-found: ignore

@@ -49,7 +49,7 @@
       }
     },
     {
-      "files": ["packages/matter/**/*.ts"],
+      "files": ["packages/matter/**/*.ts", "apps/hub/e2e/**/*.ts"],
       "rules": {
         "import/no-unassigned-import": ["error", { "allow": ["**/sdk-config.ts"] }],
         "no-restricted-imports": [

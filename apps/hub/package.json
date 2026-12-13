@@ -21,6 +21,7 @@
     "type": "tsc",
     "test": "node --test --test-timeout=30000 \"test/**/*.test.ts\"",
     "build": "rolldown --config --configLoader native",
+    "e2e": "node --test --test-concurrency=1 --test-timeout=60000 \"e2e/**/*.test.ts\"",
     "start": "node --env-file-if-exists=.env src/main.ts"
   },
   "dependencies": {
