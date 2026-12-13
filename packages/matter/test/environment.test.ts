@@ -24,7 +24,10 @@ class MemorySink extends Writable {
 
 describe("configureEnvironment", () => {
     test("returns the default environment, storing under the given path", () => {
-        const environment = configureEnvironment("/storage", new MemorySink(), { logLevel: LogLevel.Info });
+        const environment = configureEnvironment("/storage", new MemorySink(), {
+            logLevel: LogLevel.Info,
+            logPayloads: false,
+        });
 
         assert.equal(environment, Environment.default);
         assert.equal(environment.vars.get("storage.path"), "/storage");
@@ -34,6 +37,7 @@ describe("configureEnvironment", () => {
         const environment = configureEnvironment("/storage", new MemorySink(), {
             networkInterface: "wlan0",
             logLevel: LogLevel.Info,
+            logPayloads: false,
         });
 
         assert.equal(environment.vars.get("mdns.networkInterface"), "wlan0");
@@ -41,7 +45,7 @@ describe("configureEnvironment", () => {
 
     test("writes the SDK log to the stream, one plain line each", () => {
         const sink = new MemorySink();
-        configureEnvironment("/storage", sink, { logLevel: LogLevel.Info });
+        configureEnvironment("/storage", sink, { logLevel: LogLevel.Info, logPayloads: false });
 
         Logger.get("Probe").info("hello");
 
@@ -51,21 +55,23 @@ describe("configureEnvironment", () => {
 
     for (const level of Object.values(LogLevel)) {
         test(`sets the SDK log level to ${level}`, () => {
-            configureEnvironment("/storage", new MemorySink(), { logLevel: level });
+            configureEnvironment("/storage", new MemorySink(), { logLevel: level, logPayloads: false });
 
             assert.equal(SdkLogLevel.names[SdkLogLevel(Logger.level)], level);
         });
     }
 
-    test("leaves the payloads of messages out of the SDK log", () => {
-        configureEnvironment("/storage", new MemorySink(), { logLevel: LogLevel.Debug });
+    for (const logPayloads of [true, false]) {
+        test(`sets whether the SDK logs the payloads of messages to ${logPayloads}`, () => {
+            configureEnvironment("/storage", new MemorySink(), { logLevel: LogLevel.Debug, logPayloads });
 
-        assert.equal(Logger.logPayloads, false);
-    });
+            assert.equal(Logger.logPayloads, logPayloads);
+        });
+    }
 
     test("writes only what reaches the configured level", () => {
         const sink = new MemorySink();
-        configureEnvironment("/storage", sink, { logLevel: LogLevel.Warn });
+        configureEnvironment("/storage", sink, { logLevel: LogLevel.Warn, logPayloads: false });
 
         Logger.get("Probe").info("quiet");
         Logger.get("Probe").warn("loud");

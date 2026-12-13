@@ -48,3 +48,27 @@ jobs:
           node-version-file: package.json
       - run: npm ci
       - run: npm run --workspaces test
+
+  hub:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+      - run: npm ci
+      - run: npm run --workspace=@nedalto/hub build
+      - run: npm pack --workspace=@nedalto/hub --pack-destination "$RUNNER_TEMP"
+      # Installed outside the repository, where the workspace's node_modules cannot supply what the manifest lacks.
+      - run: npm install --global --prefix "$RUNNER_TEMP/host" "$RUNNER_TEMP"/nedalto-hub-*.tgz
+      # Without a token the hub exits with 1 once all of its modules have loaded: a missing dependency, or an SDK
+      # configured too late, makes it fail before that.
+      - name: smoke
+        run: |
+          code=0
+          output=$("$RUNNER_TEMP/host/bin/nedalto-hub" 2>&1) || code=$?
+          echo "$output"
+          [ "$code" -eq 1 ] && grep -q "Auth token must not be empty" <<< "$output"

@@ -76,7 +76,12 @@ class Hub implements Lifecycle {
             createMatterController(
                 join(storagePath, "matter"),
                 { logger, bus, stream: matterLog.stream },
-                { ...matterConfig, logLevel: loggerConfig.level, version: this.#version },
+                {
+                    ...matterConfig,
+                    logLevel: loggerConfig.level,
+                    logPayloads: loggerConfig.matterPayloads,
+                    version: this.#version,
+                },
             ),
         );
         const deps = {

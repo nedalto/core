@@ -19,6 +19,7 @@ Packages import only `@nedalto/contract` subpaths (enforced by oxlint); `apps/hu
 
 Node 26 LTS (26.13 or later) and npm 11 (11.20 or later).
 Node runs the TypeScript sources directly in development and in the tests, and `tsc` only type-checks.
+The rolldown bundle of `apps/hub` exists only to distribute it (`npm run --workspace=@nedalto/hub build`).
 
 A change is done when these pass (CI runs the same):
 
@@ -50,6 +51,7 @@ Before calling a change done, review its diff as a reviewer would: every changed
 - Validate at the boundaries (client messages, configuration, devices); inside, trust the types.
 - Prefer documenting a decision over defensive code for cases that cannot happen.
 - Do not add a dependency without asking first.
+  `apps/hub/package.json`, the manifest of the distributed hub, repeats with the same range each dependency that a package declares outside the workspace, and a test checks it.
 
 ## Conventions
 

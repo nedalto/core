@@ -59,16 +59,22 @@ Do not expose the hub to the internet, even behind TLS; to reach it from outside
 
 ### `logger`
 
-| Field         | Default  | Constraints                                                                 |
-| ------------- | -------- | --------------------------------------------------------------------------- |
-| `level`       | `"info"` | One of `"debug"`, `"info"`, `"notice"`, `"warn"`, `"error"`.                |
-| `maxFileSize` | `"10M"`  | A positive integer followed by `B`, `K`, `M` or `G`, in capitals: `"512K"`. |
-| `maxFiles`    | `5`      | An integer of at least 1.                                                   |
+| Field            | Default  | Constraints                                                                 |
+| ---------------- | -------- | --------------------------------------------------------------------------- |
+| `level`          | `"info"` | One of `"debug"`, `"info"`, `"notice"`, `"warn"`, `"error"`.                |
+| `maxFileSize`    | `"10M"`  | A positive integer followed by `B`, `K`, `M` or `G`, in capitals: `"512K"`. |
+| `maxFiles`       | `5`      | An integer of at least 1.                                                   |
+| `matterPayloads` | `false`  | A boolean.                                                                  |
 
 `level` is the minimum severity written.
 Of the requests that fail, the log has at `error` the unexpected ones, at `warn` those that the hub could not classify, and at `info` the others that the SDK or a device failed, unless their response says all there is ([ADR 0006](decisions/0006-error-model.md)).
 `maxFileSize` is the size at which the current log file rotates, and `K`, `M` and `G` are powers of 1024.
 `maxFiles` is how many rotated files are kept besides the current one.
+
+`matterPayloads` adds to the log of the Matter SDK, when `level` is `"debug"`, the decrypted bytes of every message that the hub sends or receives, to diagnose a device.
+Those bytes hold what the redaction of secrets cannot reach: the identity protection key of the fabric at each commissioning, and what a client sends that Matter marks as secret, such as the PIN of a lock.
+They also go, at any level, into the text of an error about an unexpected message, which can reach `hub.log` as the cause of a request that fails.
+Turn it on only while you need those bytes.
 
 ### `matter`
 

@@ -2,6 +2,7 @@
   "name": "@nedalto/hub",
   "version": "0.0.1",
   "private": true,
+  "description": "A local-first smart home hub built exclusively on the Matter protocol",
   "license": "EUPL-1.2",
   "author": "Alejandro Ojeda Gutiérrez",
   "repository": {
@@ -9,21 +10,36 @@
     "url": "https://github.com/nedalto/core.git",
     "directory": "apps/hub"
   },
+  "bin": {
+    "nedalto-hub": "dist/main.js"
+  },
+  "files": [
+    "dist"
+  ],
   "type": "module",
   "scripts": {
     "type": "tsc",
     "test": "node --test --test-timeout=30000 \"test/**/*.test.ts\"",
+    "build": "rolldown --config --configLoader native",
     "start": "node --env-file-if-exists=.env src/main.ts"
   },
   "dependencies": {
+    "@matter/main": "0.18.1",
+    "rotating-file-stream": "^4.0.0",
+    "valibot": "^1.5.0",
+    "ws": "^8.23.1"
+  },
+  "devDependencies": {
     "@nedalto/config": "*",
     "@nedalto/contract": "*",
     "@nedalto/database": "*",
     "@nedalto/logger": "*",
     "@nedalto/matter": "*",
-    "@nedalto/server": "*"
+    "@nedalto/server": "*",
+    "@types/node": "^26.6.11",
+    "rolldown": "^1.5.0"
   },
-  "devDependencies": {
-    "@types/node": "^26.6.11"
+  "engines": {
+    "node": ">=26.13.0"
   }
 }
