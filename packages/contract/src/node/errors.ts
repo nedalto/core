@@ -6,7 +6,7 @@ export class NodeNotFoundError extends NotFoundError {
     declare readonly data: { readonly nodeId: NodeId };
 
     constructor(nodeId: NodeId, cause?: unknown) {
-        super(`Node ${nodeId} not found`, { cause, data: { nodeId } satisfies NodeNotFoundError["data"] });
+        super(`${nodeId} not found`, { cause, data: { nodeId } satisfies NodeNotFoundError["data"] });
     }
 }
 
@@ -67,7 +67,7 @@ export class NodeUnreachableError extends UnreachableError {
     declare readonly data: { readonly nodeId: NodeId; readonly reason: NodeUnreachabilityReason };
 
     constructor(nodeId: NodeId, reason: NodeUnreachabilityReason, cause: unknown) {
-        super(`Node ${nodeId} is unreachable: ${reason}`, {
+        super(`${nodeId} is unreachable: ${reason}`, {
             cause,
             data: { nodeId, reason } satisfies NodeUnreachableError["data"],
         });

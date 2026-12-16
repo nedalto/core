@@ -6,6 +6,6 @@ export class RoomNotFoundError extends NotFoundError {
     declare readonly data: { readonly roomId: RoomId };
 
     constructor(roomId: RoomId) {
-        super(`Room ${roomId} not found`, { data: { roomId } satisfies RoomNotFoundError["data"] });
+        super(`${roomId} not found`, { data: { roomId } satisfies RoomNotFoundError["data"] });
     }
 }

@@ -50,7 +50,8 @@ The `path` of the issue is the parameter, `value` or `args`, and its `message` s
 ## Ids
 
 An id is a string that a client takes from the hub and gives back as it is: it compares ids as strings, and does not parse or build them.
-Each id has one canonical form, the one the hub writes, and the hub rejects any other as invalid params, even one that would name the same entity: `"07"` is rejected rather than taken for the room `"7"`.
+Each id has one canonical form, the one the hub writes, and the hub rejects any other as invalid params, even one that would name the same entity: `"room_07"` is rejected rather than taken for `"room_7"`.
+An id of another type is rejected the same way, so a room id is never taken for a node.
 
 Inside a value, Matter names a node by its node id and an endpoint by its number, as an entry of a `Binding` does: a client takes them from `matterId` of `node.getInfo` and from `number` of the endpoint, never from an id.
 

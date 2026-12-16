@@ -117,7 +117,7 @@ export class MatterNodeGateway implements NodeGateway {
             this.#peers.get(peer)?.observers.close();
             this.#peers.delete(peer);
             if (nodeId !== undefined) {
-                this.#logger.info("the controller no longer has the node", nodeId);
+                this.#logger.info("the controller no longer has", nodeId);
                 this.#bus.emit("$node:deleted", { nodeId });
             }
         });
@@ -150,7 +150,7 @@ export class MatterNodeGateway implements NodeGateway {
             throw new InternalError("Commissioned node has no peer address");
         }
         const endpoints = this.#deviceEndpoints(nodeId, peer);
-        this.#logger.info("commissioned node", nodeId, endpoints.length);
+        this.#logger.info("commissioned", nodeId, endpoints.length);
         return { nodeId, endpoints };
     }
 
@@ -163,7 +163,7 @@ export class MatterNodeGateway implements NodeGateway {
         } catch (error) {
             throw classifyDecommissioningError(nodeId, error);
         }
-        this.#logger.info("decommissioned node", nodeId, force ? "forced" : "from the fabric");
+        this.#logger.info("decommissioned", nodeId, force ? "forced" : "from the fabric");
     }
 
     list(): readonly NodeId[] {

@@ -5,6 +5,7 @@ import {
     type NodeId,
     parseEndpointId,
     parseNodeId,
+    parseRoomId,
     type RoomId,
     toEndpointId,
     toNodeId,
@@ -39,7 +40,7 @@ export function toStoredEndpointKey(endpointId: EndpointId): [nodeId: bigint, nu
     return [toStoredMatterId(matterId), number];
 }
 
-export const toStoredRoomId = (roomId: RoomId): bigint => BigInt(roomId);
+export const toStoredRoomId = (roomId: RoomId): bigint => parseRoomId(roomId);
 
 const fromStoredMatterId = (matterId: bigint): bigint => BigInt.asUintN(64, matterId);
 
