@@ -30,7 +30,7 @@ describe("validateGetParams", () => {
     });
 
     test("rejects a missing id and an id that is not a room id in its canonical form", () => {
-        for (const params of [{}, { id: "kitchen" }, { id: "07" }, { id: 7 }]) {
+        for (const params of [{}, { id: "kitchen" }, { id: "room_07" }, { id: 7 }]) {
             assert.deepEqual(rejectedPaths(validateGetParams, params), ["id"], JSON.stringify(params));
         }
     });

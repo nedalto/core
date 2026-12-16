@@ -10,7 +10,7 @@ describe("AttributeNotFoundError", () => {
     test("writes the cluster and attribute ids in hexadecimal in its message", () => {
         const error = new AttributeNotFoundError(endpointId, 0x201, 0x12);
 
-        assert.equal(error.message, `Attribute 0x12 of cluster 0x201 not found on endpoint ${endpointId}`);
+        assert.equal(error.message, `Attribute 0x12 of cluster 0x201 not found on ${endpointId}`);
     });
 });
 
@@ -18,7 +18,7 @@ describe("CommandNotFoundError", () => {
     test("writes the cluster and command ids in hexadecimal in its message", () => {
         const error = new CommandNotFoundError(endpointId, 0x6, 0xa);
 
-        assert.equal(error.message, `Command 0xa of cluster 0x6 not found on endpoint ${endpointId}`);
+        assert.equal(error.message, `Command 0xa of cluster 0x6 not found on ${endpointId}`);
     });
 });
 
@@ -26,10 +26,7 @@ describe("InteractionRejectedError", () => {
     test("writes the cluster id and the status in hexadecimal in its message", () => {
         const error = new InteractionRejectedError(endpointId, 0x6, { commandId: 0x1 }, { status: 0x87 });
 
-        assert.equal(
-            error.message,
-            `Device rejected the request on cluster 0x6 of endpoint ${endpointId}: status 0x87`,
-        );
+        assert.equal(error.message, `Device rejected the request on cluster 0x6 of ${endpointId}: status 0x87`);
     });
 
     test("writes the status of the cluster in hexadecimal in its message when the device gives one", () => {
@@ -42,7 +39,7 @@ describe("InteractionRejectedError", () => {
 
         assert.equal(
             error.message,
-            `Device rejected the request on cluster 0x101 of endpoint ${endpointId}: status 0x1, cluster status 0x2`,
+            `Device rejected the request on cluster 0x101 of ${endpointId}: status 0x1, cluster status 0x2`,
         );
     });
 });

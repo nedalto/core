@@ -134,9 +134,9 @@ describe("WebSocketTransport", () => {
         const messages = [
             "{ not json",
             "[]",
-            '{"jsonrpc":"2.0","method":"room.get","params":["7"],"id":1}',
+            '{"jsonrpc":"2.0","method":"room.get","params":["room_7"],"id":1}',
             '{"jsonrpc":"2.0","method":"room.explode","id":2}',
-            '{"jsonrpc":"2.0","method":"room.get","params":{"id":"7"},"id":3}',
+            '{"jsonrpc":"2.0","method":"room.get","params":{"id":"room_7"},"id":3}',
         ];
         for (const message of messages) {
             client.ws.send(message);

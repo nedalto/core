@@ -139,7 +139,7 @@ describe("validateServerMessage", () => {
                 error: { code: -32000, message: "x", data: { code: "NOT_FOUND_ERROR" } },
             },
         },
-        { title: "a notification", message: { jsonrpc: "2.0", method: "room:removed", params: { roomId: "7" } } },
+        { title: "a notification", message: { jsonrpc: "2.0", method: "room:removed", params: { roomId: "room_7" } } },
     ];
     for (const { title, message } of valid) {
         test(`accepts ${title}`, () => {

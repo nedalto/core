@@ -30,15 +30,15 @@ describe("toJsonRpcError", () => {
 
     test("maps any other AppError to an application error, with its message, its data and its code", () => {
         for (const [error, code] of [
-            [new NotFoundError("No such room", { data: { roomId: "7" } }), "NOT_FOUND_ERROR"],
-            [new ConflictError("Taken", { data: { roomId: "7" } }), "CONFLICT_ERROR"],
-            [new IntegrationError("Refused", { data: { roomId: "7" } }), "INTEGRATION_ERROR"],
-            [new UnreachableError("Asleep", { data: { roomId: "7" } }), "UNREACHABLE_ERROR"],
+            [new NotFoundError("No such room", { data: { roomId: "room_7" } }), "NOT_FOUND_ERROR"],
+            [new ConflictError("Taken", { data: { roomId: "room_7" } }), "CONFLICT_ERROR"],
+            [new IntegrationError("Refused", { data: { roomId: "room_7" } }), "INTEGRATION_ERROR"],
+            [new UnreachableError("Asleep", { data: { roomId: "room_7" } }), "UNREACHABLE_ERROR"],
         ] as const) {
             assert.deepEqual(toJsonRpcError(error), {
                 code: JsonRpcErrorCode.ApplicationError,
                 message: error.message,
-                data: { roomId: "7", code },
+                data: { roomId: "room_7", code },
             });
         }
     });
@@ -73,9 +73,9 @@ describe("toJsonRpcError", () => {
 
 describe("parseClientMessage", () => {
     test("returns a request when the message has an id", () => {
-        const outcome = parseClientMessage('{"jsonrpc":"2.0","method":"room.get","params":{"id":"7"},"id":7}');
+        const outcome = parseClientMessage('{"jsonrpc":"2.0","method":"room.get","params":{"id":"room_7"},"id":7}');
 
-        assert.deepEqual(outcome, { request: { jsonrpc: "2.0", method: "room.get", params: { id: "7" }, id: 7 } });
+        assert.deepEqual(outcome, { request: { jsonrpc: "2.0", method: "room.get", params: { id: "room_7" }, id: 7 } });
     });
 
     test("returns a request with the id 1 for 1.0, 1e0 and a decimal that a double rounds to 1", () => {
@@ -128,7 +128,7 @@ describe("parseClientMessage", () => {
     });
 
     test("answers invalid params under the id of the request when the params are by position", () => {
-        const outcome = parseClientMessage('{"jsonrpc":"2.0","method":"room.get","params":["7"],"id":"a"}');
+        const outcome = parseClientMessage('{"jsonrpc":"2.0","method":"room.get","params":["room_7"],"id":"a"}');
 
         assert.ok("error" in outcome);
         assert.equal(outcome.error.id, "a");

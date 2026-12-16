@@ -9,7 +9,7 @@ export class EndpointNotFoundError extends NotFoundError {
     declare readonly data: { readonly endpointId: EndpointId };
 
     constructor(endpointId: EndpointId) {
-        super(`Endpoint ${endpointId} not found`, { data: { endpointId } satisfies EndpointNotFoundError["data"] });
+        super(`${endpointId} not found`, { data: { endpointId } satisfies EndpointNotFoundError["data"] });
     }
 }
 
@@ -22,7 +22,7 @@ export class AttributeNotFoundError extends NotFoundError {
     };
 
     constructor(endpointId: EndpointId, clusterId: number, attributeId: number) {
-        super(`Attribute ${hex(attributeId)} of cluster ${hex(clusterId)} not found on endpoint ${endpointId}`, {
+        super(`Attribute ${hex(attributeId)} of cluster ${hex(clusterId)} not found on ${endpointId}`, {
             data: { endpointId, clusterId, attributeId } satisfies AttributeNotFoundError["data"],
         });
     }
@@ -33,7 +33,7 @@ export class CommandNotFoundError extends NotFoundError {
     declare readonly data: { readonly endpointId: EndpointId; readonly clusterId: number; readonly commandId: number };
 
     constructor(endpointId: EndpointId, clusterId: number, commandId: number) {
-        super(`Command ${hex(commandId)} of cluster ${hex(clusterId)} not found on endpoint ${endpointId}`, {
+        super(`Command ${hex(commandId)} of cluster ${hex(clusterId)} not found on ${endpointId}`, {
             data: { endpointId, clusterId, commandId } satisfies CommandNotFoundError["data"],
         });
     }
@@ -64,7 +64,7 @@ export class InteractionRejectedError extends IntegrationError {
         { status, clusterStatus }: InteractionStatus,
     ) {
         super(
-            `Device rejected the request on cluster ${hex(clusterId)} of endpoint ${endpointId}: status ` +
+            `Device rejected the request on cluster ${hex(clusterId)} of ${endpointId}: status ` +
                 (clusterStatus === undefined ? hex(status) : `${hex(status)}, cluster status ${hex(clusterStatus)}`),
             {
                 data: {
@@ -92,7 +92,7 @@ export class EndpointUnreachableError extends UnreachableError {
     declare readonly data: { readonly endpointId: EndpointId; readonly reason: EndpointUnreachabilityReason };
 
     constructor(endpointId: EndpointId, reason: EndpointUnreachabilityReason, cause: unknown) {
-        super(`Endpoint ${endpointId} is unreachable: ${reason}`, {
+        super(`${endpointId} is unreachable: ${reason}`, {
             cause,
             data: { endpointId, reason } satisfies EndpointUnreachableError["data"],
         });

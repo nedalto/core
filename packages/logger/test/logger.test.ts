@@ -78,7 +78,7 @@ describe("createLogger", () => {
     test("renders on one line an object that inspect would split at its default width", () => {
         const sink = new MemorySink();
         const data = {
-            endpointId: "01a19684-7402-72c9-8faf-0d54d3efe71d",
+            endpointId: "endpoint_10_2",
             clusterId: 6,
             attributeId: 16385,
             status: 135,

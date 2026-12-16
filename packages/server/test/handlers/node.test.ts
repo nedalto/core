@@ -49,7 +49,7 @@ describe("nodeHandlers", () => {
         const invalid: [keyof typeof handlers, unknown][] = [
             ["node.list", { id: NODE }],
             ["node.get", {}],
-            ["node.getInfo", { id: "10" }],
+            ["node.getInfo", { id: "room_10" }],
             ["node.commission", { setupCode: "" }],
             ["node.decommission", { id: NODE, force: "yes" }],
         ];

@@ -13,7 +13,7 @@ const handlers = {
     "test.echo": (params: unknown) => params,
     "test.later": async (params: unknown) => params,
     "test.notFound": () => {
-        throw new NotFoundError("missing", { data: { roomId: "7" } });
+        throw new NotFoundError("missing", { data: { roomId: "room_7" } });
     },
     "test.invalid": () => {
         throw new ValidationError("bad", { issues: [] });

@@ -34,7 +34,7 @@ describe("validateGetParams", () => {
     });
 
     test("rejects a missing id and an id that is not an endpoint id in its canonical form", () => {
-        for (const params of [{}, { id: "000000000000000a-02" }, { id: "000000000000000a-0" }, { id: 2 }]) {
+        for (const params of [{}, { id: "endpoint_10_02" }, { id: "endpoint_10_0" }, { id: 2 }]) {
             assert.deepEqual(rejectedPaths(validateGetParams, params), ["id"], JSON.stringify(params));
         }
     });
@@ -108,7 +108,7 @@ describe("validateSetRoomParams", () => {
     });
 
     test("rejects a room that is missing or is not a room id in its canonical form", () => {
-        for (const params of [{ id: ID }, { id: ID, roomId: "07" }, { id: ID, roomId: 7 }]) {
+        for (const params of [{ id: ID }, { id: ID, roomId: "room_07" }, { id: ID, roomId: 7 }]) {
             assert.deepEqual(rejectedPaths(validateSetRoomParams, params), ["roomId"], JSON.stringify(params));
         }
     });
