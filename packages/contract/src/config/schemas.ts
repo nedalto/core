@@ -3,7 +3,7 @@ import * as v from "valibot";
 import { parseOrThrow } from "../internal/valibot.ts";
 import { LogLevel } from "../logger/types.ts";
 
-// valibot 1.5.0: an object schema accepts an array, so a section rejects one before it.
+// valibot 1.6.0: an object schema accepts an array, so a section rejects one before it.
 // It also gives the message of a schema to every issue of it, so this one names the keys the
 // section takes when it gets another, and says what the section must be when it is not an object.
 const strictSection = <TEntries extends v.ObjectEntries>(entries: TEntries) =>
