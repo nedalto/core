@@ -4,9 +4,7 @@ import { ValidationError } from "../common/errors.ts";
 import { type EndpointId, isEndpointId, isNodeId, isRoomId, type NodeId, type RoomId } from "../common/ids.ts";
 import { NAME_MAX_BYTES } from "../common/names.ts";
 
-const utf8 = new TextEncoder();
-
-// The message of an issue that has none of its own. valibot 1.5.0 calls it before it adds the key to the path, so it
+// The message of an issue that has none of its own. valibot 1.6.0 calls it before it adds the key to the path, so it
 // does not name the member, which `path` holds. A union of objects would get "must be Object, not Object": give it its
 // own message, or pick its option with `v.lazy`.
 function describe(issue: v.BaseIssue<unknown>): string {
@@ -47,11 +45,8 @@ export const nameSchema = v.pipe(
     v.string(),
     v.check((name) => name.trim() !== "", "name must not be blank"),
     v.check((name) => name.isWellFormed(), "name must be valid Unicode"),
-    v.check(
-        (name) => utf8.encode(name).length <= NAME_MAX_BYTES,
-        `name must be at most ${NAME_MAX_BYTES} bytes in UTF-8`,
-    ),
-    v.check((name) => !name.includes("\u001f"), "name must not contain U+001F"),
+    v.maxBytes(NAME_MAX_BYTES, `name must be at most ${NAME_MAX_BYTES} bytes in UTF-8`),
+    v.excludes("\u001f", "name must not contain U+001F"),
 );
 
 /** The params of a method that takes none: omitted, or an object without members. */

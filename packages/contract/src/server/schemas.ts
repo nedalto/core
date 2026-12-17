@@ -9,7 +9,7 @@ const ID_MESSAGE = "id must be a string or an integer from -(2^53 - 1) to 2^53 -
 // response to a message that could not be read.
 const idSchema = v.union([v.string(), v.pipe(v.number(), v.safeInteger(ID_MESSAGE))], ID_MESSAGE);
 
-// valibot 1.5.0: `v.record` also accepts an array, as an object with the keys "0", "1"…, so the array goes first.
+// valibot 1.6.0: `v.record` also accepts an array, as an object with the keys "0", "1"…, so the array goes first.
 const paramsSchema = v.optional(v.union([v.array(v.unknown()), v.record(v.string(), v.unknown())]));
 
 // Strict, so that a member the protocol does not have, such as a misspelled `param`, is reported instead of ignored.
