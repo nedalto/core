@@ -35,11 +35,11 @@ export type WebSocketTransportOptions = ServerConfig & { readonly authToken: str
 const HEARTBEAT_MS = 30_000;
 
 // The time a client has to answer the close of its connection. One that answers later still gets the close code,
-// which reaches it before the end of the connection (Node 26.15 as the client); the default of ws 8.23.1, 30 s, would
+// which reaches it before the end of the connection (Node 26.15 as the client); the default of ws 8.23.2, 30 s, would
 // hold up the stop of the hub for a client gone to sleep with its connection open.
 const CLOSE_TIMEOUT_MS = 2_000;
 
-// No message a client sends comes near it; the default of ws 8.23.1, 100 MiB, is memory a small hub may not have.
+// No message a client sends comes near it; the default of ws 8.23.2, 100 MiB, is memory a small hub may not have.
 const MAX_PAYLOAD_BYTES = 1024 * 1024;
 
 // RFC 6455: the endpoint is going away, which tells the client to connect again later.
@@ -55,7 +55,7 @@ const toText = (data: RawData): string => utf8.decode(Array.isArray(data) ? Buff
 const digest = (text: string): Buffer => createHash("sha256").update(text).digest();
 
 // The token, if the client offered exactly `nedalto` and one more subprotocol, so that a handshake tries one token at
-// most. ws 8.23.1 has already answered 400 to a header that is not a list of distinct tokens.
+// most. ws 8.23.2 has already answered 400 to a header that is not a list of distinct tokens.
 function offeredToken(request: IncomingMessage): string | undefined {
     const offered = request.headers["sec-websocket-protocol"]?.split(",").map((value) => value.trim()) ?? [];
     if (offered.length !== 2 || !offered.includes(SUBPROTOCOL)) {
@@ -120,7 +120,7 @@ export class WebSocketTransport implements Transport {
         const wss = new WebSocketServer({
             noServer: true,
             maxPayload: MAX_PAYLOAD_BYTES,
-            // @ts-expect-error -- ws 8.23.1 takes `closeTimeout`, which @types/ws 8.18.2 does not declare.
+            // @ts-expect-error -- ws 8.23.2 takes `closeTimeout`, which @types/ws 8.18.2 does not declare.
             closeTimeout: CLOSE_TIMEOUT_MS,
             // Node 26.13: a WebSocket client fails the handshake, with 1006, if the response selects none of the
             // subprotocols it offered. So a client that does not offer `nedalto` gets the first one it offered, to see
@@ -192,7 +192,7 @@ export class WebSocketTransport implements Transport {
         ws.on("pong", () => this.#awaitingPong.delete(ws));
         ws.on("close", () => this.#subscriptions.remove(ws));
         ws.on("message", (data, isBinary) => {
-            // ws 8.23.1 goes on delivering what arrives after `close()`, until the client answers it.
+            // ws 8.23.2 goes on delivering what arrives after `close()`, until the client answers it.
             if (ws.readyState !== ws.OPEN) {
                 return;
             }
