@@ -1,14 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { ValidationError } from "../../src/common/errors.ts";
 import {
     validateClientMessage,
     validateParamsByName,
     validateServerMessage,
     validateSubscribeParams,
 } from "../../src/server/schemas.ts";
-import { issuesOf } from "../helpers/validation.ts";
+import { issuesOf, rejectedPaths } from "../helpers/validation.ts";
 
 describe("validateClientMessage", () => {
     test("returns a request, whose params can be by name or by position", () => {
@@ -35,27 +34,23 @@ describe("validateClientMessage", () => {
 
     test("rejects a batch, saying that batches are not supported", () => {
         for (const batch of [[{ jsonrpc: "2.0", method: "room.list", id: 1 }], []]) {
-            assert.throws(
-                () => validateClientMessage(batch),
-                (error) => {
-                    assert.ok(error instanceof ValidationError);
-                    assert.partialDeepStrictEqual(error.data, { issues: [{ message: "batches are not supported" }] });
-                    return true;
-                },
-            );
+            assert.deepEqual(issuesOf(validateClientMessage, batch), [
+                { path: null, message: "batches are not supported" },
+            ]);
         }
     });
 
     test("rejects what is not an envelope", () => {
-        for (const message of [
-            {},
-            { jsonrpc: "1.0", method: "room.list", id: 1 },
-            { jsonrpc: "2.0", id: 1 },
-            { jsonrpc: "2.0", method: "", id: 1 },
-            { jsonrpc: "2.0", method: "room.list", params: null, id: 1 },
-            { jsonrpc: "2.0", method: "room.list", params: "x", id: 1 },
-        ]) {
-            assert.throws(() => validateClientMessage(message), ValidationError, JSON.stringify(message));
+        const cases = [
+            { message: {}, paths: ["jsonrpc", "method"] },
+            { message: { jsonrpc: "1.0", method: "room.list", id: 1 }, paths: ["jsonrpc"] },
+            { message: { jsonrpc: "2.0", id: 1 }, paths: ["method"] },
+            { message: { jsonrpc: "2.0", method: "", id: 1 }, paths: ["method"] },
+            { message: { jsonrpc: "2.0", method: "room.list", params: null, id: 1 }, paths: ["params"] },
+            { message: { jsonrpc: "2.0", method: "room.list", params: "x", id: 1 }, paths: ["params"] },
+        ];
+        for (const { message, paths } of cases) {
+            assert.deepEqual(rejectedPaths(validateClientMessage, message), paths, JSON.stringify(message));
         }
     });
 
@@ -107,8 +102,8 @@ describe("validateParamsByName", () => {
     });
 
     test("rejects params by position, empty or not", () => {
-        assert.throws(() => validateParamsByName([]), ValidationError);
-        assert.throws(() => validateParamsByName(["x"]), ValidationError);
+        assert.deepEqual(rejectedPaths(validateParamsByName, []), [null]);
+        assert.deepEqual(rejectedPaths(validateParamsByName, ["x"]), [null]);
     });
 });
 
@@ -119,7 +114,7 @@ describe("validateSubscribeParams", () => {
     });
 
     test("rejects a member", () => {
-        assert.throws(() => validateSubscribeParams({ extra: 1 }), ValidationError);
+        assert.deepEqual(rejectedPaths(validateSubscribeParams, { extra: 1 }), ["extra"]);
     });
 });
 
@@ -151,16 +146,22 @@ describe("validateServerMessage", () => {
         {
             title: "an error whose code is not an integer",
             message: { jsonrpc: "2.0", id: 1, error: { code: 1.5, message: "x" } },
+            paths: ["error.code"],
         },
-        { title: "a message of another JSON-RPC version", message: { jsonrpc: "1.0", id: 1, result: 1 } },
-        { title: "a success response whose id is null", message: { jsonrpc: "2.0", id: null, result: 1 } },
+        {
+            title: "a message of another JSON-RPC version",
+            message: { jsonrpc: "1.0", id: 1, result: 1 },
+            paths: ["jsonrpc"],
+        },
+        {
+            title: "a success response whose id is null",
+            message: { jsonrpc: "2.0", id: null, result: 1 },
+            paths: ["id"],
+        },
     ];
-    for (const { title, message } of invalid) {
+    for (const { title, message, paths } of invalid) {
         test(`throws ValidationError for ${title}`, () => {
-            assert.throws(
-                () => validateServerMessage(message),
-                (error) => error instanceof ValidationError && error.code === "VALIDATION_ERROR",
-            );
+            assert.deepEqual(rejectedPaths(validateServerMessage, message), paths);
         });
     }
 

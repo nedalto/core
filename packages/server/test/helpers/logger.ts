@@ -1,14 +1,10 @@
 import type { Logger } from "@nedalto/contract/logger/ports.ts";
 
-type Level = "debug" | "info" | "notice" | "warn" | "error";
+type Level = "info" | "notice" | "warn" | "error";
 
-/** A `Logger` that keeps what the package writes at each level. */
+/** A `Logger` that keeps what the package writes at each level, and throws on `debug`, which the package never uses. */
 export class RecordingLogger implements Logger {
     readonly calls: { level: Level; values: unknown[] }[] = [];
-
-    debug(...values: unknown[]): void {
-        this.calls.push({ level: "debug", values });
-    }
 
     info(...values: unknown[]): void {
         this.calls.push({ level: "info", values });
@@ -28,6 +24,10 @@ export class RecordingLogger implements Logger {
 
     get(): Logger {
         return this;
+    }
+
+    debug(): never {
+        throw new Error("Unexpected call");
     }
 
     /** What was written at `level`. */

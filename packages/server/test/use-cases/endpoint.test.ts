@@ -70,9 +70,18 @@ describe("EndpointUseCase", () => {
 
     test("assignRoom throws RoomNotFoundError, before writing, and emits nothing when the room does not exist", () => {
         const { endpointRepository, light, bus, useCase } = setup();
+        const missing = toRoomId(99n);
         // The foreign key of the database would fail the write; the fake would take it.
 
-        assert.throws(() => useCase.assignRoom(light.id, toRoomId(99n)), RoomNotFoundError);
+        assert.throws(
+            () => useCase.assignRoom(light.id, missing),
+            (error) => {
+                assert.ok(error instanceof RoomNotFoundError);
+                assert.equal(error.code, "NOT_FOUND_ERROR");
+                assert.deepEqual(error.data, { roomId: missing });
+                return true;
+            },
+        );
 
         assert.equal(endpointRepository.records.get(light.id)?.roomId, null);
         assert.deepEqual(bus.emitted, []);
@@ -82,8 +91,14 @@ describe("EndpointUseCase", () => {
         const { kitchen, bus, useCase } = setup();
         const missing = toEndpointId(NODE, 2);
 
-        assert.throws(() => useCase.rename(missing, "Lamp"), EndpointNotFoundError);
-        assert.throws(() => useCase.assignRoom(missing, kitchen.id), EndpointNotFoundError);
+        for (const change of [() => useCase.rename(missing, "Lamp"), () => useCase.assignRoom(missing, kitchen.id)]) {
+            assert.throws(change, (error) => {
+                assert.ok(error instanceof EndpointNotFoundError);
+                assert.equal(error.code, "NOT_FOUND_ERROR");
+                assert.deepEqual(error.data, { endpointId: missing });
+                return true;
+            });
+        }
         assert.deepEqual(bus.emitted, []);
     });
 

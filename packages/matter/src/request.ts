@@ -23,24 +23,22 @@ type Attribute = NonNullable<Cluster["attributes"]>[string];
 type Command = NonNullable<Cluster["commands"]>[string];
 
 /** The request to read one attribute, which always brings its value. */
-export function readRequest(endpoint: number, clusterId: number, attributeId: number): ClientRead {
-    return {
-        ...Read({
-            attributes: [
-                {
-                    endpointId: EndpointNumber(endpoint),
-                    clusterId: ClusterId(clusterId),
-                    attributeId: AttributeId(attributeId),
-                },
-            ],
-        }),
-        // @matter/node 0.18.1: `ClientNodeInteraction.read` documents this as the way to always receive the
-        // values; otherwise it adds the versions it has cached and the device leaves out the clusters that did not
-        // change. `injectVersionFilters` only adds them to the clusters that `ReadScope` finds relevant, which
-        // excludes a path that names one attribute, as this one does.
-        includeKnownVersions: true,
-    };
-}
+export const readRequest = (endpoint: number, clusterId: number, attributeId: number): ClientRead => ({
+    ...Read({
+        attributes: [
+            {
+                endpointId: EndpointNumber(endpoint),
+                clusterId: ClusterId(clusterId),
+                attributeId: AttributeId(attributeId),
+            },
+        ],
+    }),
+    // @matter/node 0.18.1: `ClientNodeInteraction.read` documents this as the way to always receive the values;
+    // otherwise it adds the versions it has cached and the device leaves out the clusters that did not change.
+    // `injectVersionFilters` only adds them to the clusters that `ReadScope` finds relevant, which excludes a path
+    // that names one attribute, as this one does.
+    includeKnownVersions: true,
+});
 
 // What a request carries of `value`: what `schema` encodes of it, decoded back.
 const carriedOf = (schema: TlvSchema<unknown>, value: unknown): unknown => schema.decodeTlv(schema.encodeTlv(value));
@@ -48,8 +46,8 @@ const carriedOf = (schema: TlvSchema<unknown>, value: unknown): unknown => schem
 const invalid = (path: "value" | "args", message: string, cause?: unknown): ValidationError =>
     new ValidationError("Invalid input", { cause, issues: [{ path, message }] });
 
-// Rejects a number in an integer field that the SDK would send changed: with decimals, which it drops, or outside the
-// safe range, which JSON has already rounded.
+// Rejects a number in an integer field that @matter/types 0.18.1 would send changed: with decimals, which it drops,
+// or outside the safe range, which JSON has already rounded.
 function assertIntegerFields(streams: readonly (TlvStream | undefined)[], path: "value" | "args"): void {
     for (const { typeLength, value } of streams.flatMap((stream) => stream ?? [])) {
         const integer = typeLength.type === TlvType.SignedInt || typeLength.type === TlvType.UnsignedInt;

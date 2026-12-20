@@ -68,7 +68,7 @@ export function createWebSocketTransport(
             roomView,
             handlers: {
                 ...nodeHandlers({ nodeView, nodeUseCase }),
-                ...endpointHandlers({ endpointView, endpointUseCase, endpointGateway }),
+                ...endpointHandlers({ endpointGateway, endpointView, endpointUseCase }),
                 ...roomHandlers({ roomView, roomUseCase }),
             },
         },

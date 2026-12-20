@@ -66,6 +66,7 @@ describe("SqliteTransactor", () => {
         connection.exec("CREATE TABLE child (parent INTEGER REFERENCES parent(id)) STRICT;");
         const transactor = new SqliteTransactor(connection);
 
+        // 787 is SQLITE_CONSTRAINT_FOREIGNKEY.
         assert.throws(
             () =>
                 transactor.run(() => {
@@ -73,7 +74,7 @@ describe("SqliteTransactor", () => {
                     connection.exec("PRAGMA defer_foreign_keys = ON;");
                     connection.prepare("INSERT INTO child (parent) VALUES (1)").run();
                 }),
-            { message: "FOREIGN KEY constraint failed" },
+            { code: "ERR_SQLITE_ERROR", errcode: 787 },
         );
 
         transactor.run(() => insert(connection, "a"));
@@ -84,11 +85,14 @@ describe("SqliteTransactor", () => {
         const connection = openConnection();
         const transactor = new SqliteTransactor(connection);
 
-        assert.throws(() =>
-            transactor.run(() => {
-                insert(connection, "a");
-                transactor.run(() => undefined);
-            }),
+        // 1 is SQLITE_ERROR.
+        assert.throws(
+            () =>
+                transactor.run(() => {
+                    insert(connection, "a");
+                    transactor.run(() => undefined);
+                }),
+            { code: "ERR_SQLITE_ERROR", errcode: 1 },
         );
         assert.equal(rowCount(connection), 0);
     });

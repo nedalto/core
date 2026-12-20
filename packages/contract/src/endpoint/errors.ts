@@ -1,8 +1,16 @@
 import { IntegrationError, NotFoundError, UnreachableError } from "../common/errors.ts";
 import type { EndpointId } from "../common/ids.ts";
 
-// Matter writes ids in hexadecimal; this is how @matter/types 0.18.1 writes them in its log.
-const hex = (id: number): string => `0x${id.toString(16)}`;
+/** The attribute or the command of a request to a device. */
+export type InteractionTarget = { readonly attributeId: number } | { readonly commandId: number };
+
+// What the device answered: a Matter status code, and the status code of the cluster when it gives one.
+interface InteractionStatus {
+    readonly status: number;
+    readonly clusterStatus?: number;
+}
+
+type EndpointUnreachabilityReason = "asleep" | "no-response";
 
 /** The endpoint does not exist. */
 export class EndpointNotFoundError extends NotFoundError {
@@ -12,6 +20,9 @@ export class EndpointNotFoundError extends NotFoundError {
         super(`${endpointId} not found`, { data: { endpointId } satisfies EndpointNotFoundError["data"] });
     }
 }
+
+// Matter writes ids in hexadecimal; this is how @matter/types 0.18.1 writes them in its log.
+const hex = (id: number): string => `0x${id.toString(16)}`;
 
 /** The endpoint does not have the attribute. */
 export class AttributeNotFoundError extends NotFoundError {
@@ -38,12 +49,6 @@ export class CommandNotFoundError extends NotFoundError {
         });
     }
 }
-
-/** The attribute or the command of a request to a device. */
-export type InteractionTarget = { readonly attributeId: number } | { readonly commandId: number };
-
-// What the device answered: a Matter status code, and the status code of the cluster when it gives one.
-type InteractionStatus = { readonly status: number; readonly clusterStatus?: number };
 
 /**
  * The device refused the request. `data.status` is the Matter status code it answered with, and `data.clusterStatus`
@@ -78,8 +83,6 @@ export class InteractionRejectedError extends IntegrationError {
         );
     }
 }
-
-type EndpointUnreachabilityReason = "asleep" | "no-response";
 
 /**
  * The endpoint did not answer. `data.reason` says what the hub knows:

@@ -57,6 +57,9 @@ export class NodeUseCase {
         try {
             records = this.#store(nodeId, endpoints);
         } catch (error) {
+            // Left in the fabric, no client would see the device until the next start adopts it, and one in no other
+            // fabric would usually need a factory reset to be commissioned again: @matter/node 0.18.1 makes a device
+            // commissionable again once it has lost its last fabric.
             await this.#leaveFabric(nodeId);
             throw error;
         }

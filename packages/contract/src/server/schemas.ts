@@ -21,19 +21,6 @@ const notificationSchema = v.strictObject({
 
 const requestSchema = v.strictObject({ ...notificationSchema.entries, id: idSchema });
 
-const isObject = (input: unknown): input is object =>
-    typeof input === "object" && input !== null && !Array.isArray(input);
-
-const hasMember = (input: unknown, key: string): boolean => isObject(input) && Object.hasOwn(input, key);
-
-// A notification is a request without `id` (JSON-RPC 2.0 §4.1): whether the member is there, whatever its value, says
-// which of the two a message must be, and its issues are those of that one.
-const clientMessageSchema = v.pipe(
-    v.custom((input) => !Array.isArray(input), "batches are not supported"),
-    v.custom(isObject, "message must be a JSON-RPC request or notification"),
-    v.lazy((input) => (hasMember(input, "id") ? requestSchema : notificationSchema)),
-);
-
 const errorSchema = v.strictObject({
     code: v.pipe(v.number(), v.integer()),
     message: v.string(),
@@ -44,19 +31,6 @@ const successResponseSchema = v.strictObject({ jsonrpc: v.literal("2.0"), id: id
 
 // `id` is `null` only when the message it answers could not be read.
 const errorResponseSchema = v.strictObject({ jsonrpc: v.literal("2.0"), id: v.nullable(idSchema), error: errorSchema });
-
-// A response has `id`, and `error` or `result` but not both (JSON-RPC 2.0 §5); a notification has no `id`. Those
-// members say which schema a message must meet, as `id` does for a client message.
-const serverMessageSchema = v.pipe(
-    v.custom(isObject, "message must be a JSON-RPC response or notification"),
-    v.lazy((input) =>
-        hasMember(input, "id")
-            ? hasMember(input, "error")
-                ? errorResponseSchema
-                : successResponseSchema
-            : notificationSchema,
-    ),
-);
 
 const namedParamsSchema = v.pipe(
     paramsSchema,
@@ -72,6 +46,32 @@ export type JsonRpcError = v.InferOutput<typeof errorSchema>;
 export type JsonRpcSuccessResponse = v.InferOutput<typeof successResponseSchema>;
 export type JsonRpcErrorResponse = v.InferOutput<typeof errorResponseSchema>;
 export type JsonRpcResponse = JsonRpcSuccessResponse | JsonRpcErrorResponse;
+
+const isObject = (input: unknown): input is object =>
+    typeof input === "object" && input !== null && !Array.isArray(input);
+
+const hasMember = (input: unknown, key: string): boolean => isObject(input) && Object.hasOwn(input, key);
+
+// A notification is a request without `id` (JSON-RPC 2.0 §4.1): whether the member is there, whatever its value, says
+// which of the two a message must be, and its issues are those of that one.
+const clientMessageSchema = v.pipe(
+    v.custom((input) => !Array.isArray(input), "batches are not supported"),
+    v.custom(isObject, "message must be a JSON-RPC request or notification"),
+    v.lazy((input) => (hasMember(input, "id") ? requestSchema : notificationSchema)),
+);
+
+// A response has `id`, and `error` or `result` but not both (JSON-RPC 2.0 §5); a notification has no `id`. Those
+// members say which schema a message must meet, as `id` does for a client message.
+const serverMessageSchema = v.pipe(
+    v.custom(isObject, "message must be a JSON-RPC response or notification"),
+    v.lazy((input) =>
+        hasMember(input, "id")
+            ? hasMember(input, "error")
+                ? errorResponseSchema
+                : successResponseSchema
+            : notificationSchema,
+    ),
+);
 
 /** Throws a `ValidationError` if `input` is neither a request nor a notification, or is a batch. */
 export const validateClientMessage = (input: unknown): JsonRpcRequest | JsonRpcNotification =>

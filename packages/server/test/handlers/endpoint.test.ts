@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { ValidationError } from "@nedalto/contract/common/errors.ts";
 import { toNodeId } from "@nedalto/contract/common/ids.ts";
 
 import { endpointHandlers } from "../../src/handlers/endpoint.ts";
 import { EndpointUseCase } from "../../src/use-cases/endpoint.ts";
 import { EndpointView } from "../../src/views/endpoint.ts";
 import { RecordingBus } from "../helpers/bus.ts";
+import { isValidationError } from "../helpers/errors.ts";
 import { lightOf } from "../helpers/fixtures.ts";
 import { FakeEndpointGateway } from "../helpers/gateway.ts";
 import { RecordingLogger } from "../helpers/logger.ts";
@@ -37,18 +37,18 @@ describe("endpointHandlers", () => {
         endpointRepository.failures.arm("findAll", unreachable);
         const id = light.id;
 
-        const invalid: [keyof typeof handlers, unknown][] = [
-            ["endpoint.list", { id }],
-            ["endpoint.get", {}],
-            ["endpoint.read", { id, clusterId: "6", attributeId: 0 }],
-            ["endpoint.write", { id, clusterId: 6, attributeId: 0 }],
-            ["endpoint.invoke", { id, clusterId: 6, commandId: 0, extra: 1 }],
-            ["endpoint.setName", { id, name: "" }],
-            ["endpoint.setRoom", { id }],
+        const invalid: [keyof typeof handlers, unknown, string][] = [
+            ["endpoint.list", { id }, "id"],
+            ["endpoint.get", {}, "id"],
+            ["endpoint.read", { id, clusterId: "6", attributeId: 0 }, "clusterId"],
+            ["endpoint.write", { id, clusterId: 6, attributeId: 0 }, "value"],
+            ["endpoint.invoke", { id, clusterId: 6, commandId: 0, extra: 1 }, "extra"],
+            ["endpoint.setName", { id, name: "" }, "name"],
+            ["endpoint.setRoom", { id }, "roomId"],
         ];
         await Promise.all(
-            invalid.map(([method, params]) =>
-                assert.rejects(async () => handlers[method](params), ValidationError, method),
+            invalid.map(([method, params, path]) =>
+                assert.rejects(async () => handlers[method](params), isValidationError(path), method),
             ),
         );
         // Still armed: no handler reached the repository.

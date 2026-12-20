@@ -24,6 +24,9 @@ export const errorResponse = (id: JsonRpcId | null, error: JsonRpcError): JsonRp
     error,
 });
 
+// The answer to a message that is not a JSON text.
+const PARSE_ERROR = errorResponse(null, { code: JsonRpcErrorCode.ParseError, message: "Parse error" });
+
 export const successResponse = (id: JsonRpcId, result: unknown): JsonRpcSuccessResponse => ({
     jsonrpc: "2.0",
     id,
@@ -35,9 +38,6 @@ export const notification = (method: string, params: object): JsonRpcNotificatio
     method,
     params: { ...params },
 });
-
-// The answer to a message that is not a JSON text.
-const PARSE_ERROR = errorResponse(null, { code: JsonRpcErrorCode.ParseError, message: "Parse error" });
 
 /**
  * Translates an error thrown while handling a request.

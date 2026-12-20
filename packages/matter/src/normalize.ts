@@ -14,8 +14,37 @@ const MAX_DEPTH = 32;
 export const normalizeInteger = (value: bigint): number | TaggedInteger =>
     value >= MIN_SAFE && value <= MAX_SAFE ? Number(value) : { $integer: value.toString() };
 
+function normalizeObject(value: object | null): AttributeValue {
+    if (value === null) {
+        return null;
+    }
+    if (value instanceof Uint8Array) {
+        return { $bytes: Buffer.from(value.buffer, value.byteOffset, value.byteLength).toString("hex") };
+    }
+    if (Array.isArray(value)) {
+        // oxlint-disable-next-line eslint/no-use-before-define -- normalizeValue calls this function
+        return value.map(normalizeValue);
+    }
+    // @matter/node 0.18.1: the structs and bitmaps in a node's cached state are instances of classes the SDK
+    // generates, and those in a read response are plain objects; both report `[object Object]`, as a `Date` or
+    // a `Map` does not. A field the device left out is `undefined`, and is left out here too.
+    if (Object.prototype.toString.call(value) === "[object Object]") {
+        const result: Record<string, AttributeValue> = {};
+        for (const [key, field] of Object.entries(value)) {
+            if (field !== undefined) {
+                // oxlint-disable-next-line eslint/no-use-before-define -- normalizeValue calls this function
+                result[key] = normalizeValue(field);
+            }
+        }
+        return result;
+    }
+    throw new InternalError(
+        `The SDK delivered ${Object.prototype.toString.call(value)}, which is not an attribute value`,
+    );
+}
+
 /**
- * Converts a value that the SDK delivers into an `AttributeValue`, at any depth.
+ * Converts a value that the SDK delivers, as @matter/types 0.18.1 decodes it, into an `AttributeValue`, at any depth.
  * It goes by the value and not by the Matter type of the attribute: an integer is a `number` in the safe range and
  * a `TaggedInteger` outside it, whichever of the two the SDK used, and bytes are `TaggedBytes`.
  * NaN and the infinities become `null`.
@@ -41,33 +70,6 @@ export function normalizeValue(value: unknown): AttributeValue {
             break;
     }
     throw new InternalError(`The SDK delivered ${String(value)}, which is not an attribute value`);
-}
-
-function normalizeObject(value: object | null): AttributeValue {
-    if (value === null) {
-        return null;
-    }
-    if (value instanceof Uint8Array) {
-        return { $bytes: Buffer.from(value.buffer, value.byteOffset, value.byteLength).toString("hex") };
-    }
-    if (Array.isArray(value)) {
-        return value.map(normalizeValue);
-    }
-    // @matter/node 0.18.1: the structs and bitmaps in a node's cached state are instances of classes the SDK
-    // generates, and those in a read response are plain objects; both report `[object Object]`, as a `Date` or
-    // a `Map` does not. A field the device left out is `undefined`, and is left out here too.
-    if (Object.prototype.toString.call(value) === "[object Object]") {
-        const result: Record<string, AttributeValue> = {};
-        for (const [key, field] of Object.entries(value)) {
-            if (field !== undefined) {
-                result[key] = normalizeValue(field);
-            }
-        }
-        return result;
-    }
-    throw new InternalError(
-        `The SDK delivered ${Object.prototype.toString.call(value)}, which is not an attribute value`,
-    );
 }
 
 const invalid = (path: string, message: string): ValidationError =>

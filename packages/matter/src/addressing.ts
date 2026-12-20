@@ -13,6 +13,13 @@ import {
 // A `NodeId` is the Matter node id alone, without its fabric: the hub controls a single fabric, so the node id of an
 // address is enough to tell a peer.
 
+/** An endpoint of a peer, with the node it belongs to. */
+export interface PeerEndpoint {
+    readonly nodeId: NodeId;
+    readonly peer: ClientNode;
+    readonly endpoint: Endpoint;
+}
+
 /**
  * The id of the node of `peer`, or `undefined` while the peer has no address: before it is commissioned, or a device
  * that the controller discovered and never commissioned.
@@ -39,17 +46,10 @@ export const peerOf = (controller: ServerNode, nodeId: NodeId): ClientNode | und
 
 export const endpointIdOf = (nodeId: NodeId, endpoint: Endpoint): EndpointId => toEndpointId(nodeId, endpoint.number);
 
-// Endpoint 0 is the node's administration, not something to control.
-// @matter/node 0.18.1: the index of a node holds an endpoint from `installed`, before it and its parts are ready.
+/** Whether `endpoint` exists for clients, which endpoint 0, the node's administration, never does. */
 export const isExposed = (endpoint: Endpoint): boolean =>
+    // @matter/node 0.18.1: the index of a node holds an endpoint from `installed`, before it and its parts are ready.
     endpoint.number !== 0 && endpoint.lifecycle.isPartsReady && !endpoint.lifecycle.isGone;
-
-/** An endpoint of a peer, with the node it belongs to. */
-export interface PeerEndpoint {
-    readonly nodeId: NodeId;
-    readonly peer: ClientNode;
-    readonly endpoint: Endpoint;
-}
 
 /** The endpoint that `endpointId` names, or `undefined` when the controller has none that it exposes. */
 export function endpointOf(controller: ServerNode, endpointId: EndpointId): PeerEndpoint | undefined {

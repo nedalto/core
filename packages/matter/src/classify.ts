@@ -35,6 +35,10 @@ import {
     NodeUnreachableError,
 } from "@nedalto/contract/node/errors.ts";
 
+// @matter/protocol 0.18.1: a device answers a request on a path it does not serve with the status of the first
+// level missing, and a write to an attribute it serves read-only with UnsupportedWrite.
+const MISSING = new Set([Status.UnsupportedEndpoint, Status.UnsupportedCluster]);
+
 /** The contract error for what the SDK threw while commissioning, which keeps it as the `cause`. */
 export function classifyCommissioningError(error: unknown): AppError {
     // @matter/node 0.18.1: `NoDiscoveryTransportError` and `DiscoveryIncompleteError` are subtypes of `DiscoveryError`,
@@ -123,10 +127,6 @@ export function classifyInteractionError(
     }
     return new IntegrationError("Interaction failed", { cause: error, data: { endpointId, clusterId, ...target } });
 }
-
-// @matter/protocol 0.18.1: a device answers a request on a path it does not serve with the status of the first
-// level missing, and a write to an attribute it serves read-only with UnsupportedWrite.
-const MISSING = new Set([Status.UnsupportedEndpoint, Status.UnsupportedCluster]);
 
 /** The contract error for a status other than success that a device answered a read or write of an attribute with. */
 export function classifyAttributeStatus(

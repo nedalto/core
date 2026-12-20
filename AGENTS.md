@@ -70,7 +70,9 @@ CI runs it in the `hub` job, against the command installed from the packed tarba
 - Name an interface after its role and its implementation after the technology behind it (`Database`, `SqliteDatabase`, `createSqliteDatabase`); no `Provider` or `Manager` suffixes.
 - Do not name a declaration after an export of a module it is used alongside (`Server` from `node:http`); where two such names meet, alias the module's import (`Logger as SdkLogger`).
 - A package's `exports` lists only the modules `apps/hub` imports; `packages/contract` alone exports every module except those under `internal/`.
-- Collaborators passed as one object have a `…Deps` type and are destructured in the signature.
-- A standalone function is an arrow when its body is a single expression and a `function` declaration otherwise; functions held in object properties and inline callbacks are arrows.
-- In a module, each top-level declaration comes after the ones it uses: a helper function just before the first function that uses it, with that function's other helpers, and of two functions that call each other, the exported one first.
+- Collaborators passed as one object are destructured in the signature and have a `…Deps` type that lists the contract's ports first, in the order of `ServerDeps`.
+- A named function is an arrow when all it does is return an expression and a `function` declaration otherwise, at any depth; inline functions and those written as object properties are arrows.
+- In a module, each top-level declaration comes after the ones it uses (enforced by oxlint).
+  Within that order, types and constants go first, and a function or class that the module does not export goes just above the first declaration that uses it, next to the others that declaration uses.
+  A test file ends with its `describe` and `test` calls.
 - A package's factory scopes the logger with `get`; its classes receive the logger they write to.

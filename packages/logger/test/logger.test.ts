@@ -5,7 +5,7 @@ import { inspect } from "node:util";
 
 import { LogLevel } from "@nedalto/contract/logger/types.ts";
 
-import { createLogger } from "../src/logger.ts";
+import { createPlainLogger } from "../src/logger.ts";
 import { captureStderr } from "./helpers/stderr.ts";
 
 class MemorySink extends Writable {
@@ -16,7 +16,7 @@ class MemorySink extends Writable {
         callback();
     }
 
-    /** The only line written so far; fails if there is not exactly one. */
+    // The only line written so far; fails if there is not exactly one.
     get only(): string {
         const [line] = this.lines;
         assert.equal(this.lines.length, 1);
@@ -25,11 +25,11 @@ class MemorySink extends Writable {
     }
 }
 
-describe("createLogger", () => {
+describe("createPlainLogger", () => {
     test("writes a line with the level, facility and values", () => {
         const sink = new MemorySink();
 
-        createLogger(sink, LogLevel.Debug, "App").info("hello", "world");
+        createPlainLogger(sink, LogLevel.Debug, "App").info("hello", "world");
 
         assert.match(sink.only, / INFO App hello world\n$/);
     });
@@ -38,7 +38,7 @@ describe("createLogger", () => {
         const sink = new MemorySink();
         context.mock.timers.enable({ apis: ["Date"], now: new Date(2026, 0, 2, 3, 4, 5, 6) });
 
-        createLogger(sink, LogLevel.Info, "App").info("hello");
+        createPlainLogger(sink, LogLevel.Info, "App").info("hello");
 
         assert.ok(sink.only.startsWith("2026-01-02 03:04:05.006 INFO"));
     });
@@ -46,14 +46,14 @@ describe("createLogger", () => {
     test("ends the line at the facility when called without values", () => {
         const sink = new MemorySink();
 
-        createLogger(sink, LogLevel.Info, "App").info();
+        createPlainLogger(sink, LogLevel.Info, "App").info();
 
         assert.match(sink.only, / INFO App\n$/);
     });
 
     test("drops the calls below the level and writes the rest", () => {
         const sink = new MemorySink();
-        const logger = createLogger(sink, LogLevel.Warn, "App");
+        const logger = createPlainLogger(sink, LogLevel.Warn, "App");
 
         logger.debug("dropped");
         logger.info("dropped");
@@ -70,7 +70,7 @@ describe("createLogger", () => {
     test("renders values other than strings with inspect", () => {
         const sink = new MemorySink();
 
-        createLogger(sink, LogLevel.Info, "App").info("count:", 42, { key: "value" });
+        createPlainLogger(sink, LogLevel.Info, "App").info("count:", 42, { key: "value" });
 
         assert.match(sink.only, / INFO App count: 42 \{ key: 'value' \}\n$/);
     });
@@ -85,7 +85,7 @@ describe("createLogger", () => {
             path: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
         };
 
-        createLogger(sink, LogLevel.Info, "App").info(data);
+        createPlainLogger(sink, LogLevel.Info, "App").info(data);
 
         assert.match(sink.only, /^[^\n]* \{ endpointId: [^\n]* path: \[ 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 \] \}\n$/);
     });
@@ -93,7 +93,7 @@ describe("createLogger", () => {
     test("renders an object three levels deep", () => {
         const sink = new MemorySink();
 
-        createLogger(sink, LogLevel.Info, "App").info({ data: { issues: [{ path: "server.port" }] } });
+        createPlainLogger(sink, LogLevel.Info, "App").info({ data: { issues: [{ path: "server.port" }] } });
 
         assert.match(sink.only, /\{ data: \{ issues: \[ \{ path: 'server\.port' \} \] \} \}\n$/);
     });
@@ -101,7 +101,7 @@ describe("createLogger", () => {
     test("renders an Error with its stack", () => {
         const sink = new MemorySink();
 
-        createLogger(sink, LogLevel.Info, "App").error(new Error("boom"));
+        createPlainLogger(sink, LogLevel.Info, "App").error(new Error("boom"));
 
         assert.match(sink.only, /Error: boom\n\s+at /);
     });
@@ -109,13 +109,13 @@ describe("createLogger", () => {
     test("reports the line head to stderr instead of throwing when a value cannot be rendered", async () => {
         const sink = new MemorySink();
         const unrenderable = {
-            [inspect.custom]() {
+            [inspect.custom]: () => {
                 throw new Error("boom");
             },
         };
 
         const written = await captureStderr(() => {
-            createLogger(sink, LogLevel.Info, "App").info("message", unrenderable);
+            createPlainLogger(sink, LogLevel.Info, "App").info("message", unrenderable);
         });
 
         assert.equal(sink.lines.length, 0);
@@ -126,7 +126,7 @@ describe("createLogger", () => {
     test("get() keeps the destination and the level and replaces the facility", () => {
         const sink = new MemorySink();
 
-        const child = createLogger(sink, LogLevel.Error, "App").get("Outer").get("Inner");
+        const child = createPlainLogger(sink, LogLevel.Error, "App").get("Outer").get("Inner");
         child.warn("dropped");
         child.error("written");
 

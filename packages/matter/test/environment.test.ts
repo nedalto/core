@@ -9,9 +9,9 @@ import { LogLevel } from "@nedalto/contract/logger/types.ts";
 
 import { configureEnvironment } from "../src/environment.ts";
 
-// `configureEnvironment` changes `Environment.default` and the destination of the SDK's `Logger`, which are
-// global to the process. `node --test` runs each file in its own process, so what these tests change does not
-// reach the other files, which is why they live apart.
+// `configureEnvironment` changes `Environment.default` and the destination of the SDK's `Logger`, which
+// @matter/general 0.18.1 keeps for the whole process. In Node 26.15, `node --test` runs each file in its own
+// process, so what these tests change does not reach the other files, which is why they live apart.
 
 class MemorySink extends Writable {
     readonly chunks: string[] = [];

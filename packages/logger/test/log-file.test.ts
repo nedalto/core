@@ -83,7 +83,7 @@ describe("createRotatingLogFile", () => {
 
     test("throws InternalError from stream after a failed start()", { timeout: 5_000 }, async (context) => {
         const file = createRotatingLogFile(unopenablePath(context), ROTATION);
-        await assert.rejects(() => file.start());
+        await assert.rejects(() => file.start(), { code: "ENOTDIR" });
 
         assert.throws(() => file.stream, isInternalError);
     });
@@ -107,7 +107,7 @@ describe("createRotatingLogFile", () => {
 
     test("resolves stop() after a failed start()", { timeout: 5_000 }, async (context) => {
         const file = createRotatingLogFile(unopenablePath(context), ROTATION);
-        await assert.rejects(() => file.start());
+        await assert.rejects(() => file.start(), { code: "ENOTDIR" });
 
         await file.stop();
     });

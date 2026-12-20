@@ -13,12 +13,12 @@ import type { EndpointUseCase } from "../use-cases/endpoint.ts";
 import type { EndpointView } from "../views/endpoint.ts";
 
 export interface EndpointHandlerDeps {
+    readonly endpointGateway: EndpointGateway;
     readonly endpointView: EndpointView;
     readonly endpointUseCase: EndpointUseCase;
-    readonly endpointGateway: EndpointGateway;
 }
 
-export const endpointHandlers = ({ endpointView, endpointUseCase, endpointGateway }: EndpointHandlerDeps) => ({
+export const endpointHandlers = ({ endpointGateway, endpointView, endpointUseCase }: EndpointHandlerDeps) => ({
     "endpoint.list": (params: unknown) => {
         validateListParams(params);
         return endpointView.list();

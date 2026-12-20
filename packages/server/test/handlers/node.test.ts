@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { ValidationError } from "@nedalto/contract/common/errors.ts";
 import { toNodeId } from "@nedalto/contract/common/ids.ts";
 
 import { nodeHandlers } from "../../src/handlers/node.ts";
@@ -9,6 +8,7 @@ import { NodeUseCase } from "../../src/use-cases/node.ts";
 import { EndpointView } from "../../src/views/endpoint.ts";
 import { NodeView } from "../../src/views/node.ts";
 import { RecordingBus } from "../helpers/bus.ts";
+import { isValidationError } from "../helpers/errors.ts";
 import { FakeEndpointGateway, FakeNodeGateway } from "../helpers/gateway.ts";
 import { RecordingLogger } from "../helpers/logger.ts";
 import { MemoryEndpointRepository, MemoryNodeRepository } from "../helpers/repository.ts";
@@ -46,16 +46,16 @@ describe("nodeHandlers", () => {
         nodeRepository.failures.arm("findById", unreachable);
         nodeRepository.failures.arm("findAll", unreachable);
 
-        const invalid: [keyof typeof handlers, unknown][] = [
-            ["node.list", { id: NODE }],
-            ["node.get", {}],
-            ["node.getInfo", { id: "room_10" }],
-            ["node.commission", { setupCode: "" }],
-            ["node.decommission", { id: NODE, force: "yes" }],
+        const invalid: [keyof typeof handlers, unknown, string][] = [
+            ["node.list", { id: NODE }, "id"],
+            ["node.get", {}, "id"],
+            ["node.getInfo", { id: "room_10" }, "id"],
+            ["node.commission", { setupCode: "" }, "setupCode"],
+            ["node.decommission", { id: NODE, force: "yes" }, "force"],
         ];
         await Promise.all(
-            invalid.map(([method, params]) =>
-                assert.rejects(async () => handlers[method](params), ValidationError, method),
+            invalid.map(([method, params, path]) =>
+                assert.rejects(async () => handlers[method](params), isValidationError(path), method),
             ),
         );
         // Still armed: no handler reached the repository.

@@ -80,5 +80,5 @@ class PlainLogger implements Logger {
  * local time to `stream`, which the caller owns. Strings are written as they are and any other
  * value through `util.inspect`.
  */
-export const createLogger = (stream: Writable, level: LogLevel, facility: string): Logger =>
+export const createPlainLogger = (stream: Writable, level: LogLevel, facility: string): Logger =>
     new PlainLogger(stream, SEVERITY[level], facility);

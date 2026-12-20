@@ -9,6 +9,10 @@ import { denormalizeValue, normalizeInteger, normalizeValue } from "../src/norma
 import { isInternalError } from "./helpers/errors.ts";
 import { TestNetwork } from "./helpers/network.ts";
 
+// `inner` inside `levels` arrays and objects, by turns.
+const nested = (levels: number, inner: AttributeValue): AttributeValue =>
+    levels === 0 ? inner : nested(levels - 1, levels % 2 === 0 ? [inner] : { field: inner });
+
 describe("normalizeValue", () => {
     test("keeps an integer in the safe range as a number", () => {
         assert.equal(normalizeValue(Number.MAX_SAFE_INTEGER), Number.MAX_SAFE_INTEGER);
@@ -116,10 +120,6 @@ describe("normalizeInteger", () => {
     });
 });
 
-// `inner` inside `levels` arrays and objects, by turns.
-const nested = (levels: number, inner: AttributeValue): AttributeValue =>
-    levels === 0 ? inner : nested(levels - 1, levels % 2 === 0 ? [inner] : { field: inner });
-
 describe("denormalizeValue", () => {
     test("turns a tagged integer into a number in the safe range and a bigint outside it", () => {
         assert.equal(denormalizeValue({ $integer: "30" }, "value"), 30);
@@ -189,6 +189,7 @@ describe("denormalizeValue", () => {
                 () => denormalizeValue(value, "args"),
                 (error: unknown) => {
                     assert.ok(error instanceof ValidationError);
+                    assert.equal(error.code, "VALIDATION_ERROR");
                     assert.deepEqual(
                         error.data.issues.map(({ path }) => path),
                         ["args"],

@@ -54,8 +54,14 @@ describe("RoomUseCase", () => {
         const { bus, useCase } = setup();
         const missing = toRoomId(99n);
 
-        assert.throws(() => useCase.rename(missing, "Hall"), RoomNotFoundError);
-        assert.throws(() => useCase.remove(missing), RoomNotFoundError);
+        for (const change of [() => useCase.rename(missing, "Hall"), () => useCase.remove(missing)]) {
+            assert.throws(change, (error) => {
+                assert.ok(error instanceof RoomNotFoundError);
+                assert.equal(error.code, "NOT_FOUND_ERROR");
+                assert.deepEqual(error.data, { roomId: missing });
+                return true;
+            });
+        }
         assert.deepEqual(bus.emitted, []);
     });
 

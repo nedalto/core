@@ -9,7 +9,7 @@ import type { DeviceEventMap } from "@nedalto/contract/device-events.ts";
 import type { Logger } from "@nedalto/contract/logger/ports.ts";
 import { createSqliteDatabase } from "@nedalto/database/database.ts";
 import { createRotatingLogFile } from "@nedalto/logger/log-file.ts";
-import { createLogger } from "@nedalto/logger/logger.ts";
+import { createPlainLogger } from "@nedalto/logger/logger.ts";
 import { createMatterController } from "@nedalto/matter/matter.ts";
 import { createDeviceSync } from "@nedalto/server/device-sync.ts";
 import { createWebSocketTransport } from "@nedalto/server/server.ts";
@@ -61,7 +61,7 @@ class Hub implements Lifecycle {
             createRotatingLogFile(join(logPath, "hub.log"), loggerConfig),
         );
         // Right after its file opens, so that whatever fails from here on reaches it.
-        const logger = createLogger(hubLog.stream, loggerConfig.level, "Hub");
+        const logger = createPlainLogger(hubLog.stream, loggerConfig.level, "Hub");
         this.#logger = logger;
         logger.notice("starting", this.#version);
 

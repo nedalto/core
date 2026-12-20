@@ -82,7 +82,11 @@ describe("SqliteEndpointRepository", () => {
     test("refuses an endpoint whose node does not exist", async (context) => {
         const { endpoint } = await openDatabase(context);
 
-        assert.throws(() => endpoint.create(deviceEndpoint(toNodeId(1n), 1)));
+        // 787 is SQLITE_CONSTRAINT_FOREIGNKEY.
+        assert.throws(() => endpoint.create(deviceEndpoint(toNodeId(1n), 1)), {
+            code: "ERR_SQLITE_ERROR",
+            errcode: 787,
+        });
     });
 
     test("refuses a second endpoint with the same number on a node", async (context) => {
@@ -90,7 +94,8 @@ describe("SqliteEndpointRepository", () => {
         const { id: nodeId } = node.create(toNodeId(1n));
         endpoint.create(deviceEndpoint(nodeId, 1));
 
-        assert.throws(() => endpoint.create(deviceEndpoint(nodeId, 1)));
+        // 1555 is SQLITE_CONSTRAINT_PRIMARYKEY.
+        assert.throws(() => endpoint.create(deviceEndpoint(nodeId, 1)), { code: "ERR_SQLITE_ERROR", errcode: 1555 });
     });
 
     test("accepts the same number on different nodes", async (context) => {

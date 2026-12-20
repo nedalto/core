@@ -3,6 +3,10 @@ import * as v from "valibot";
 import { parseOrThrow } from "../internal/valibot.ts";
 import { LogLevel } from "../logger/types.ts";
 
+// rotating-file-stream 4.0.0 takes `size` as a positive integer followed by B, K, M or G, and
+// throws on zero or on any other unit.
+const FILE_SIZE_PATTERN = /^[1-9]\d*[BKMG]$/;
+
 // valibot 1.6.0: an object schema accepts an array, so a section rejects one before it.
 // It also gives the message of a schema to every issue of it, so this one names the keys the
 // section takes when it gets another, and says what the section must be when it is not an object.
@@ -31,10 +35,6 @@ const serverConfigSchema = strictSection({
 });
 
 export type ServerConfig = v.InferOutput<typeof serverConfigSchema>;
-
-// rotating-file-stream 4.0.0 takes `size` as a positive integer followed by B, K, M or G, and
-// throws on zero or on any other unit.
-const FILE_SIZE_PATTERN = /^[1-9]\d*[BKMG]$/;
 
 const loggerConfigSchema = strictSection({
     level: v.optional(v.picklist(Object.values(LogLevel)), LogLevel.Info),

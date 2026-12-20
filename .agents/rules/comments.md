@@ -10,7 +10,7 @@ A comment says what the code, names and types cannot.
 When in doubt, leave it out.
 
 - `/** */` only on exported declarations, for what a reader needs on hover and the signature does not say.
-- `//` inside bodies, or above a declaration that is not exported, for a non-obvious local why.
+- `//` everywhere else: inside bodies and above declarations that are not exported.
 - Tool directives keep their own syntax.
 - A few lines at most; anything longer is an ADR in `docs/decisions/`, linked from the comment.
 - Wrap comments by hand within 120 columns, the `printWidth` of `.oxfmtrc.json`: the formatter does not wrap them.
