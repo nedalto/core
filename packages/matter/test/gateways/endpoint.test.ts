@@ -74,6 +74,7 @@ const MESSAGE = {
 };
 const CO2_MEASUREMENT = 0x040d;
 const MEASURED_VALUE = 0x0000;
+const DESCRIPTOR = 0x1d;
 const DESCRIPTOR_PARTS_LIST = 0x0003;
 const DESCRIPTOR_ATTRIBUTES_WITH_VALUE = [0x0000, 0x0001, 0x0002, DESCRIPTOR_PARTS_LIST];
 const GLOBAL_ATTRIBUTES = new Set([0xfff8, 0xfff9, 0xfffa, 0xfffb, 0xfffc, 0xfffd]);
@@ -259,7 +260,7 @@ async function startOn(
 
 // What `describe` gives as the device type of endpoint 1 of a plug when the plug, started again as a light that lists
 // `deviceTypes` if given, reports the change of its list of device types.
-async function deviceTypeOnRestart(t: TestContext, deviceTypes?: readonly number[]): Promise<number> {
+async function deviceTypeOnRestart(t: TestContext, deviceTypes?: readonly number[]): Promise<number | null> {
     const network = new TestNetwork(t);
     const environment = network.environment();
     const plug = await startOn(t, environment, OnOffPlugInUnitDevice);
@@ -268,7 +269,7 @@ async function deviceTypeOnRestart(t: TestContext, deviceTypes?: readonly number
     const { nodeId } = await started.controller.node.commission(manualPairingCode);
     await untilConnected(started, nodeId);
     const endpointId = toEndpointId(nodeId, 1);
-    const reported = new Promise<number>((resolve) => {
+    const reported = new Promise<number | null>((resolve) => {
         started.bus.on("$endpoint:shape-changed", (change) => {
             if (change.endpointId === endpointId) {
                 resolve(started.controller.endpoint.describe(endpointId).deviceType);
@@ -279,6 +280,30 @@ async function deviceTypeOnRestart(t: TestContext, deviceTypes?: readonly number
     // In @matter/main 0.18.1 a light has the same clusters as a plug, so only its list of device types changes.
     await startOn(t, environment, OnOffLightDevice, deviceTypes);
     return reported;
+}
+
+// A started controller that has commissioned a light whose device names an endpoint 9 it does not have, with the device
+// and the id of that endpoint.
+async function nameEndpointBeforeItsData(t: TestContext) {
+    const network = new TestNetwork(t);
+    const device = await startOn(t, network.environment(), OnOffLightDevice);
+    const started = await network.startController();
+    const { manualPairingCode } = device.state.commissioning.pairingCodes;
+    const { nodeId } = await started.controller.node.commission(manualPairingCode);
+    await untilConnected(started, nodeId);
+    const named = started.bus.next(
+        "$node:endpoints-changed",
+        () => (started.controller.node.endpointsOf(nodeId)?.length ?? 0) > 1,
+    );
+    // The root among its parts, and the light among its own, name an endpoint 9 that the device does not have.
+    await device.act((agent) => {
+        agent.get(DescriptorServer).state.partsList = [EndpointNumber(1), EndpointNumber(9)];
+    });
+    await device.parts.require("device").act((agent) => {
+        agent.get(DescriptorServer).state.partsList = [EndpointNumber(9)];
+    });
+    await named;
+    return { ...started, device, endpointId: toEndpointId(nodeId, 9) };
 }
 
 function serviceOf(endpoint: Endpoint): ChangeNotificationService {
@@ -719,7 +744,7 @@ describe("MatterEndpointGateway", () => {
     test("describe returns the structs of the cluster as plain objects", async (t) => {
         const { controller, endpointId } = await commissionLight(t);
 
-        const descriptor = controller.endpoint.describe(endpointId).clusters.find(({ id }) => id === 0x1d);
+        const descriptor = controller.endpoint.describe(endpointId).clusters.find(({ id }) => id === DESCRIPTOR);
         const deviceTypes = descriptor?.attributes.find(({ id }) => id === 0)?.value;
 
         assert.ok(Array.isArray(deviceTypes));
@@ -795,28 +820,29 @@ describe("MatterEndpointGateway", () => {
         assert.equal(await deviceTypeOnRestart(t, deviceTypes), OnOffPlugInUnitDevice.deviceType);
     });
 
-    test("describe answers, with no clusters, for an endpoint that a list of parts names before any of its data", async (t) => {
-        const network = new TestNetwork(t);
-        const device = await startOn(t, network.environment(), OnOffLightDevice);
-        const started = await network.startController();
-        const { manualPairingCode } = device.state.commissioning.pairingCodes;
-        const { nodeId } = await started.controller.node.commission(manualPairingCode);
-        await untilConnected(started, nodeId);
-        const named = started.bus.next(
-            "$node:endpoints-changed",
-            () => (started.controller.node.endpointsOf(nodeId)?.length ?? 0) > 1,
+    test("describe answers, with no clusters and a null device type, for an endpoint that a list of parts names before any of its data", async (t) => {
+        const { controller, endpointId } = await nameEndpointBeforeItsData(t);
+
+        const shape = controller.endpoint.describe(endpointId);
+
+        assert.equal(shape.deviceType, null);
+        assert.deepEqual(shape.clusters, []);
+    });
+
+    test("describe gives the device type of an endpoint named before its data once its device reports it", async (t) => {
+        const { controller, bus, device, endpointId } = await nameEndpointBeforeItsData(t);
+        // The list of device types is an attribute of the Descriptor, so with it the device has reported the type.
+        const reported = bus.next(
+            "$endpoint:shape-changed",
+            (change) =>
+                change.endpointId === endpointId &&
+                controller.endpoint.describe(endpointId).clusters.some(({ id }) => id === DESCRIPTOR),
         );
 
-        // The root among its parts, and the light among its own, name an endpoint 9 that the device does not have.
-        await device.act((agent) => {
-            agent.get(DescriptorServer).state.partsList = [EndpointNumber(1), EndpointNumber(9)];
-        });
-        await device.parts.require("device").act((agent) => {
-            agent.get(DescriptorServer).state.partsList = [EndpointNumber(9)];
-        });
-        await named;
+        await device.parts.require("device").add(new Endpoint(OnOffPlugInUnitDevice, { id: "nine", number: 9 }));
+        await reported;
 
-        assert.deepEqual(started.controller.endpoint.describe(toEndpointId(nodeId, 9)).clusters, []);
+        assert.equal(controller.endpoint.describe(endpointId).deviceType, OnOffPlugInUnitDevice.deviceType);
     });
 
     test("reports only the attributes with a value among the properties of a change", async (t) => {

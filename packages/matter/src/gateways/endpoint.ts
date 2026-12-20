@@ -56,9 +56,14 @@ function assertAddressable(clusterId: number, element: { path: "attributeId" | "
 // that the SDK knows; with none, it keeps the type it had, or takes the first of the list if it had none. The SDK sets
 // it only after it reports the change of the list, so this works it out the same way from the list and the old type.
 // An endpoint that a list of parts names before any of its data arrives has no Descriptor: it keeps the unknown type.
-function deviceTypeOf(peer: ClientNode, endpoint: Endpoint): number {
+function deviceTypeOf(peer: ClientNode, endpoint: Endpoint): number | null {
     let deviceType = endpoint.type.deviceType;
     for (const entry of endpoint.maybeStateOf(DescriptorClient)?.deviceTypeList ?? []) {
+        // Skipped, as @matter/node 0.18.1 does: @matter/protocol 0.18.1 does not check a report against its schema
+        // (`decodeTlv`), so an entry can lack its device type.
+        if (typeof entry.deviceType !== "number") {
+            continue;
+        }
         const model = peer.matter.deviceTypes(entry.deviceType);
         const isApplication = model !== undefined && DeviceClassification.isApplication(model.classification);
         if (deviceType !== EndpointType.UNKNOWN_DEVICE_TYPE && !isApplication) {
@@ -69,7 +74,7 @@ function deviceTypeOf(peer: ClientNode, endpoint: Endpoint): number {
             break;
         }
     }
-    return deviceType;
+    return deviceType === EndpointType.UNKNOWN_DEVICE_TYPE ? null : deviceType;
 }
 
 /**

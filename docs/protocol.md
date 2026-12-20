@@ -189,6 +189,8 @@ An endpoint does not get `endpoint:room-changed` when it is removed: its name an
 `endpoint:shape-changed` carries the whole endpoint when its device gives it other clusters, attributes or accepted commands, or another device type, as an update of its firmware may do.
 One update can bring several, each with the whole endpoint as the hub knows it then.
 The client puts each in place of what it has of the endpoint, whose name and room stay as they were.
+An endpoint can come with no clusters and `deviceType: null` when its device names it before reporting anything of it, and `endpoint:shape-changed` brings them if the device reports them later.
+A device that names an endpoint it does not have never reports them.
 
 `node:removed` also comes with no request of a client, when the device leaves the fabric of the hub, as it does when another ecosystem removes the hub from it.
 The hub learns it only while it is connected to the device: a node whose device left at another time stays in the hub, and `node.decommission` with `force` removes it.
