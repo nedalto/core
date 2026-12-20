@@ -28,11 +28,12 @@ import { normalizeInteger } from "../normalize.ts";
 
 const QR_PREFIX = "MT:";
 
-const invalidSetupCode = (message: string, cause?: unknown): ValidationError =>
-    new ValidationError(`Setup code ${message}`, {
-        cause,
-        issues: [{ path: "setupCode", message: `setupCode ${message}` }],
-    });
+interface ObservedPeer {
+    readonly observers: ObserverGroup;
+
+    // Kept because @matter/node 0.18.1 no longer gives the address of a peer it deletes.
+    nodeId: NodeId | undefined;
+}
 
 /** What a client calls each state of the connection to a peer, one to one. */
 export function toNodeConnection(state: NodeConnectionState): NodeConnection {
@@ -49,6 +50,12 @@ export function toNodeConnection(state: NodeConnectionState): NodeConnection {
             return state satisfies never;
     }
 }
+
+const invalidSetupCode = (message: string, cause?: unknown): ValidationError =>
+    new ValidationError(`Setup code ${message}`, {
+        cause,
+        issues: [{ path: "setupCode", message: `setupCode ${message}` }],
+    });
 
 const nonBlank = (value: string | undefined): string | undefined => value?.trim() || undefined;
 
@@ -80,13 +87,6 @@ function labelOf(peer: ClientNode, endpoint: Endpoint): string {
 // reports without checking it (`DatasourceCache.js`).
 const defaultName = (peer: ClientNode, endpoint: Endpoint): string =>
     Bytes.truncateUtf8(labelOf(peer, endpoint), NAME_MAX_BYTES).trimEnd();
-
-interface ObservedPeer {
-    readonly observers: ObserverGroup;
-
-    // Kept because the SDK no longer gives the address of a peer it deletes.
-    nodeId: NodeId | undefined;
-}
 
 /** The `NodeGateway` over the peers of the controller node, which reports what it notices of them on `bus`. */
 export class MatterNodeGateway implements NodeGateway {

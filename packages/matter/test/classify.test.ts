@@ -56,15 +56,15 @@ import {
 } from "../src/classify.ts";
 import { putToSleep, TestNetwork } from "./helpers/network.ts";
 
-const expectClassified = (
+function expectClassified(
     actual: AppError,
     expected: { type: new (...args: never[]) => AppError; code: string; data: unknown; cause: unknown },
-): void => {
+): void {
     assert.equal(actual.constructor, expected.type);
     assert.equal(actual.code, expected.code);
     assert.deepEqual(actual.data, expected.data);
     assert.equal(actual.cause, expected.cause);
-};
+}
 
 describe("classifyCommissioningError", () => {
     const cases = [
@@ -401,19 +401,23 @@ describe("classifyAttributeStatus", () => {
 
     for (const status of notFound) {
         test(`maps ${Status[status]} to AttributeNotFoundError`, () => {
-            const error = classifyAttributeStatus(endpointId, clusterId, attributeId, { status });
-
-            assert.ok(error instanceof AttributeNotFoundError);
-            assert.deepEqual(error.data, { endpointId, clusterId, attributeId });
+            expectClassified(classifyAttributeStatus(endpointId, clusterId, attributeId, { status }), {
+                type: AttributeNotFoundError,
+                code: "NOT_FOUND_ERROR",
+                data: { endpointId, clusterId, attributeId },
+                cause: undefined,
+            });
         });
     }
 
     for (const status of rejected) {
         test(`maps ${Status[status]} to InteractionRejectedError with the status`, () => {
-            const error = classifyAttributeStatus(endpointId, clusterId, attributeId, { status });
-
-            assert.ok(error instanceof InteractionRejectedError);
-            assert.deepEqual(error.data, { endpointId, clusterId, attributeId, status });
+            expectClassified(classifyAttributeStatus(endpointId, clusterId, attributeId, { status }), {
+                type: InteractionRejectedError,
+                code: "INTEGRATION_ERROR",
+                data: { endpointId, clusterId, attributeId, status },
+                cause: undefined,
+            });
         });
     }
 
@@ -423,8 +427,12 @@ describe("classifyAttributeStatus", () => {
             clusterStatus: 2,
         });
 
-        assert.ok(error instanceof InteractionRejectedError);
-        assert.deepEqual(error.data, { endpointId, clusterId, attributeId, status: Status.Failure, clusterStatus: 2 });
+        expectClassified(error, {
+            type: InteractionRejectedError,
+            code: "INTEGRATION_ERROR",
+            data: { endpointId, clusterId, attributeId, status: Status.Failure, clusterStatus: 2 },
+            cause: undefined,
+        });
     });
 });
 
@@ -437,19 +445,23 @@ describe("classifyCommandStatus", () => {
 
     for (const status of notFound) {
         test(`maps ${Status[status]} to CommandNotFoundError`, () => {
-            const error = classifyCommandStatus(endpointId, clusterId, commandId, { status });
-
-            assert.ok(error instanceof CommandNotFoundError);
-            assert.deepEqual(error.data, { endpointId, clusterId, commandId });
+            expectClassified(classifyCommandStatus(endpointId, clusterId, commandId, { status }), {
+                type: CommandNotFoundError,
+                code: "NOT_FOUND_ERROR",
+                data: { endpointId, clusterId, commandId },
+                cause: undefined,
+            });
         });
     }
 
     for (const status of rejected) {
         test(`maps ${Status[status]} to InteractionRejectedError with the status`, () => {
-            const error = classifyCommandStatus(endpointId, clusterId, commandId, { status });
-
-            assert.ok(error instanceof InteractionRejectedError);
-            assert.deepEqual(error.data, { endpointId, clusterId, commandId, status });
+            expectClassified(classifyCommandStatus(endpointId, clusterId, commandId, { status }), {
+                type: InteractionRejectedError,
+                code: "INTEGRATION_ERROR",
+                data: { endpointId, clusterId, commandId, status },
+                cause: undefined,
+            });
         });
     }
 
@@ -459,7 +471,11 @@ describe("classifyCommandStatus", () => {
             clusterStatus: 2,
         });
 
-        assert.ok(error instanceof InteractionRejectedError);
-        assert.deepEqual(error.data, { endpointId, clusterId, commandId, status: Status.Failure, clusterStatus: 2 });
+        expectClassified(error, {
+            type: InteractionRejectedError,
+            code: "INTEGRATION_ERROR",
+            data: { endpointId, clusterId, commandId, status: Status.Failure, clusterStatus: 2 },
+            cause: undefined,
+        });
     });
 });

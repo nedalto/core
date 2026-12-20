@@ -31,7 +31,7 @@ import { RecordingBus } from "./bus.ts";
 import { defer } from "./cleanup.ts";
 import { QuietLogger } from "./logger.ts";
 
-// The tests do not configure the SDK's logger, which would print every debug line of every node.
+// @matter/general 0.18.1: the SDK's logger, which the tests do not configure, prints every debug line of every node.
 Logger.level = LogLevel.FATAL;
 
 export interface TestDevice {
@@ -60,13 +60,6 @@ export interface TestController {
     readonly bus: RecordingBus;
 }
 
-const bridgedInformation = (id: string, productName: string) => ({
-    nodeLabel: id,
-    productName,
-    uniqueId: id,
-    reachable: true,
-});
-
 // The root of a device that reports a longer label than Basic Information allows (32 bytes in @matter/model 0.18.1),
 // of up to 64 bytes.
 const LongLabelRoot = ServerNode.RootEndpoint.with(
@@ -83,7 +76,7 @@ export async function untilConnected({ controller, bus }: TestController, nodeId
     }
 }
 
-/** Makes the controller of `peer` hold the device as a sleeping one, which the SDK waits for to wake. */
+/** Makes the controller of `peer` hold the device as a sleeping one, which @matter/node 0.18.1 waits for to wake. */
 export async function putToSleep(peer: ClientNode): Promise<void> {
     const address = peer.peerAddress;
     assert.ok(address !== undefined && peer.owner !== undefined);
@@ -94,6 +87,13 @@ export async function putToSleep(peer: ClientNode): Promise<void> {
     icd.addPeer({ peerNodeId: address.nodeId, key: new Uint8Array(16), counterStart: 0, lastOffset: 0 }, () => {});
     await icd.wakefulnessFor(address.nodeId)?.awake.emit(false);
 }
+
+const bridgedInformation = (id: string, productName: string) => ({
+    nodeLabel: id,
+    productName,
+    uniqueId: id,
+    reachable: true,
+});
 
 /** A simulated network with its own hosts, devices and controllers, closed when the test ends. */
 export class TestNetwork {
@@ -208,10 +208,10 @@ export class TestNetwork {
      */
     async startBridge(): Promise<TestBridge> {
         const aggregator = new Endpoint(AggregatorEndpoint, { id: "aggregator" });
-        const addEndpoint = async (endpoint: Endpoint): Promise<Endpoint> => {
+        async function addEndpoint(endpoint: Endpoint): Promise<Endpoint> {
             await aggregator.add(endpoint);
             return endpoint;
-        };
+        }
         const addLight = (id: string, number?: number, onOff = true): Promise<Endpoint> =>
             addEndpoint(
                 new Endpoint(OnOffLightDevice.with(BridgedDeviceBasicInformationServer), {

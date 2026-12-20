@@ -4,6 +4,30 @@ import { ValidationError } from "../common/errors.ts";
 import { type EndpointId, isEndpointId, isNodeId, isRoomId, type NodeId, type RoomId } from "../common/ids.ts";
 import { NAME_MAX_BYTES } from "../common/names.ts";
 
+export const nodeIdSchema = v.custom<NodeId>(isNodeId, "must be a node id");
+
+export const endpointIdSchema = v.custom<EndpointId>(isEndpointId, "must be an endpoint id");
+
+export const roomIdSchema = v.custom<RoomId>(isRoomId, "must be a room id");
+
+/**
+ * A name holds what a Matter label holds, since the default names of endpoints come from labels: Matter Core 1.6.1
+ * §7.19.2.40 makes a character string UTF-8 octets and forbids producing one with U+001F, and NodeLabel holds at
+ * most 32 (@matter/model 0.18.1). A blank name counts as none, as a blank label does for the node gateway.
+ */
+export const nameSchema = v.pipe(
+    v.string(),
+    v.check((name) => name.trim() !== "", "name must not be blank"),
+    v.check((name) => name.isWellFormed(), "name must be valid Unicode"),
+    v.maxBytes(NAME_MAX_BYTES, `name must be at most ${NAME_MAX_BYTES} bytes in UTF-8`),
+    v.excludes("\u001f", "name must not contain U+001F"),
+);
+
+/** The params of a method that takes none: omitted, or an object without members. */
+export const noParamsSchema = v.optional(v.strictObject<Record<string, never>>({}));
+
+export type NoParams = v.InferOutput<typeof noParamsSchema>;
+
 // The message of an issue that has none of its own. valibot 1.6.0 calls it before it adds the key to the path, so it
 // does not name the member, which `path` holds. A union of objects would get "must be Object, not Object": give it its
 // own message, or pick its option with `v.lazy`.
@@ -29,27 +53,3 @@ export function parseOrThrow<TSchema extends v.GenericSchema>(schema: TSchema, i
         issues: result.issues.map((issue) => ({ path: v.getDotPath(issue), message: issue.message })),
     });
 }
-
-export const nodeIdSchema = v.custom<NodeId>(isNodeId, "must be a node id");
-
-export const endpointIdSchema = v.custom<EndpointId>(isEndpointId, "must be an endpoint id");
-
-export const roomIdSchema = v.custom<RoomId>(isRoomId, "must be a room id");
-
-/**
- * A name holds what a Matter label holds, since the default names of endpoints come from labels: Matter Core 1.6.1
- * §7.19.2.40 makes a character string UTF-8 octets and forbids producing one with U+001F, and NodeLabel holds at
- * most 32 (@matter/model 0.18.1). A blank name counts as none, as a blank label does for the node gateway.
- */
-export const nameSchema = v.pipe(
-    v.string(),
-    v.check((name) => name.trim() !== "", "name must not be blank"),
-    v.check((name) => name.isWellFormed(), "name must be valid Unicode"),
-    v.maxBytes(NAME_MAX_BYTES, `name must be at most ${NAME_MAX_BYTES} bytes in UTF-8`),
-    v.excludes("\u001f", "name must not contain U+001F"),
-);
-
-/** The params of a method that takes none: omitted, or an object without members. */
-export const noParamsSchema = v.optional(v.strictObject<Record<string, never>>({}));
-
-export type NoParams = v.InferOutput<typeof noParamsSchema>;

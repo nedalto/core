@@ -12,6 +12,14 @@ interface AppErrorOptions extends ErrorOptions {
     data?: Readonly<Record<string, WireValue>>;
 }
 
+/** A part of the input that is invalid: `path` is dotted (`"server.port"`) and `null` for the input itself. */
+// oxlint-disable-next-line typescript/consistent-type-definitions -- TypeScript 7.0 lets no interface be a WireValue
+export type ValidationIssue = { readonly path: string | null; readonly message: string };
+
+interface ValidationErrorOptions extends ErrorOptions {
+    issues: readonly ValidationIssue[];
+}
+
 /**
  * Base of the errors a client can receive. `cause` is for the log only.
  * See `docs/decisions/0006-error-model.md`.
@@ -31,13 +39,6 @@ export abstract class AppError extends Error {
         this.name = new.target.name;
         this.data = options?.data;
     }
-}
-
-/** A part of the input that is invalid: `path` is dotted (`"server.port"`) and `null` for the input itself. */
-export type ValidationIssue = { readonly path: string | null; readonly message: string };
-
-interface ValidationErrorOptions extends ErrorOptions {
-    issues: readonly ValidationIssue[];
 }
 
 /** The input is invalid; `data.issues` says where and why. */

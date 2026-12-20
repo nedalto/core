@@ -16,7 +16,7 @@ export interface EnvironmentOptions extends MatterConfig {
 
 /**
  * Points the SDK at `storagePath` and sends its log to `stream`, and returns `Environment.default`.
- * It changes process-wide state of the SDK, so only the production factory calls it.
+ * It changes state that @matter/general 0.18.1 keeps for the whole process, so only the production factory calls it.
  */
 export function configureEnvironment(storagePath: string, stream: Writable, options: EnvironmentOptions): Environment {
     const environment = Environment.default;

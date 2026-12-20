@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { ValidationError, type ValidationIssue } from "../../src/common/errors.ts";
 
 /** The issues of the `ValidationError` that `validate` throws for `input`. */
-export function issuesOf(validate: (input: unknown) => unknown, input: unknown): readonly ValidationIssue[] {
+export function issuesOf<T>(validate: (input: T) => unknown, input: T): readonly ValidationIssue[] {
     try {
         validate(input);
     } catch (error) {
@@ -15,5 +15,5 @@ export function issuesOf(validate: (input: unknown) => unknown, input: unknown):
 }
 
 /** The path of each issue, to check which field a value was rejected for. */
-export const rejectedPaths = (validate: (input: unknown) => unknown, input: unknown): unknown[] =>
+export const rejectedPaths = <T>(validate: (input: T) => unknown, input: T): unknown[] =>
     issuesOf(validate, input).map((issue) => issue.path);

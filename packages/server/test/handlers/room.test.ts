@@ -1,12 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { ValidationError } from "@nedalto/contract/common/errors.ts";
-
 import { roomHandlers } from "../../src/handlers/room.ts";
 import { RoomUseCase } from "../../src/use-cases/room.ts";
 import { RoomView } from "../../src/views/room.ts";
 import { RecordingBus } from "../helpers/bus.ts";
+import { isValidationError } from "../helpers/errors.ts";
 import { MemoryRoomRepository } from "../helpers/repository.ts";
 
 function setup() {
@@ -27,15 +26,15 @@ describe("roomHandlers", () => {
         const unreachable = new Error("The repository was reached");
         roomRepository.failure = unreachable;
 
-        const invalid: [keyof typeof handlers, unknown][] = [
-            ["room.list", { id: kitchen.id }],
-            ["room.get", {}],
-            ["room.add", { name: "" }],
-            ["room.setName", { id: kitchen.id }],
-            ["room.remove", { id: "kitchen" }],
+        const invalid: [keyof typeof handlers, unknown, string][] = [
+            ["room.list", { id: kitchen.id }, "id"],
+            ["room.get", {}, "id"],
+            ["room.add", { name: "" }, "name"],
+            ["room.setName", { id: kitchen.id }, "name"],
+            ["room.remove", { id: "kitchen" }, "id"],
         ];
-        for (const [method, params] of invalid) {
-            assert.throws(() => handlers[method](params), ValidationError, method);
+        for (const [method, params, path] of invalid) {
+            assert.throws(() => handlers[method](params), isValidationError(path), method);
         }
         assert.equal(roomRepository.failure, unreachable);
         assert.deepEqual(bus.emitted, []);

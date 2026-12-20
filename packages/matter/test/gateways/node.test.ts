@@ -62,19 +62,19 @@ async function gatewayOverPeer<T extends TestDevice>(t: TestContext, start: (net
     // A device closed before the subscription is live leaves the peer retrying, which holds up the end of the test.
     if (peer.lifecycle.connectionState !== NodeConnectionState.Connected) {
         await new Promise<void>((resolve) => {
-            const connected = (state: NodeConnectionState): void => {
+            function connected(state: NodeConnectionState): void {
                 if (state === NodeConnectionState.Connected) {
                     peer.lifecycle.connectionStateChanged.off(connected);
                     resolve();
                 }
-            };
+            }
             peer.lifecycle.connectionStateChanged.on(connected);
         });
     }
     const bus = new RecordingBus();
     const gateway = new MatterNodeGateway(new QuietLogger(), bus, peer.owner);
     t.after(() => gateway.close());
-    // Not `peer.peerAddress`, which the SDK keeps once read and would stand in for what the gateway keeps.
+    // Not `peer.peerAddress`, which @matter/node 0.18.1 keeps once read and would stand in for what the gateway keeps.
     const address = peer.state.commissioning.peerAddress;
     assert.ok(address !== undefined);
     // Observed after the gateway, so that when it resolves the gateway has already had its turn.

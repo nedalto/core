@@ -21,12 +21,12 @@ import type { RoomRecord } from "@nedalto/contract/room/types.ts";
 // (the connection sets `readBigInts`), so a column the record holds as a number is converted here.
 type Row = Record<string, SQLOutputValue>;
 
-// SQLite always answers `PRAGMA user_version` with one row holding an integer.
 export const readUserVersion = (connection: DatabaseSync): number =>
+    // SQLite always answers `PRAGMA user_version` with one row holding an integer.
     Number((connection.prepare("PRAGMA user_version").get() as { user_version: bigint }).user_version);
 
-// An `INSERT … RETURNING` yields one row whenever the insert does not throw.
 export const insertedRow = (statement: StatementSync, ...values: SQLInputValue[]): Row =>
+    // An `INSERT … RETURNING` yields one row whenever the insert does not throw.
     statement.get(...values) as Row;
 
 // Node 26.13: a bigint of 2^63 or more cannot be bound, so a Matter node id (a uint64) is stored
@@ -46,9 +46,9 @@ const fromStoredMatterId = (matterId: bigint): bigint => BigInt.asUintN(64, matt
 
 export const toNodeRecord = (row: Row): NodeRecord => ({ id: toNodeId(fromStoredMatterId(row.id as bigint)) });
 
-// The connection reads every INTEGER as a bigint, so the endpoint number is turned back into a number.
 export function toEndpointRecord(row: Row): EndpointRecord {
     const nodeId = toNodeId(fromStoredMatterId(row.node_id as bigint));
+    // The connection reads every INTEGER as a bigint, so the endpoint number is turned back into a number.
     const number = Number(row.number);
     return {
         id: toEndpointId(nodeId, number),

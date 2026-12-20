@@ -110,9 +110,9 @@ describe("createSyncEventBus", () => {
     test("keeps a later subscription of the same handler when an unsubscribe is called twice", () => {
         const bus = createSyncEventBus<TestEventMap>(new RecordingLogger());
         const received: unknown[] = [];
-        const handler = (payload: unknown): void => {
+        function handler(payload: unknown): void {
             received.push(payload);
-        };
+        }
         const unsubscribe = bus.on("a:happened", handler);
         unsubscribe();
         bus.on("a:happened", handler);

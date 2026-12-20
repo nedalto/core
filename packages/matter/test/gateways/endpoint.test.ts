@@ -84,6 +84,40 @@ const LIMIT = Seconds(1);
 // A request still unanswered 5 s after the limit fails as no-response.
 const NO_RESPONSE_AFTER = LIMIT + Seconds(5);
 
+const interactions: { name: string; call: (gateway: EndpointGateway, id: EndpointId) => Promise<unknown> }[] = [
+    { name: "read", call: (gateway, id) => gateway.read(id, ON_OFF, ON_OFF_ATTRIBUTE) },
+    { name: "write", call: (gateway, id) => gateway.write(id, ON_OFF, ON_TIME_ATTRIBUTE, 30) },
+    { name: "invoke", call: (gateway, id) => gateway.invoke(id, ON_OFF, TOGGLE_COMMAND) },
+];
+
+const operations: { name: string; call: (gateway: EndpointGateway, id: EndpointId) => unknown }[] = [
+    ...interactions,
+    { name: "describe", call: (gateway, id) => gateway.describe(id) },
+];
+
+const missingCluster = [
+    {
+        name: "read",
+        type: AttributeNotFoundError,
+        target: { attributeId: OCCUPIED_HEATING_SETPOINT },
+        call: (gateway: EndpointGateway, id: EndpointId) => gateway.read(id, THERMOSTAT, OCCUPIED_HEATING_SETPOINT),
+    },
+    {
+        name: "write",
+        type: AttributeNotFoundError,
+        target: { attributeId: OCCUPIED_HEATING_SETPOINT },
+        call: (gateway: EndpointGateway, id: EndpointId) =>
+            gateway.write(id, THERMOSTAT, OCCUPIED_HEATING_SETPOINT, 2000),
+    },
+    {
+        name: "invoke",
+        type: CommandNotFoundError,
+        target: { commandId: SETPOINT_RAISE_LOWER_COMMAND },
+        call: (gateway: EndpointGateway, id: EndpointId) =>
+            gateway.invoke(id, THERMOSTAT, SETPOINT_RAISE_LOWER_COMMAND, { mode: 0, amount: 1 }),
+    },
+];
+
 // A started controller that has commissioned a light, which is its only endpoint.
 async function commissionLight(t: TestContext) {
     const network = new TestNetwork(t);
@@ -255,7 +289,7 @@ function serviceOf(endpoint: Endpoint): ChangeNotificationService {
     return root.env.get(ChangeNotificationService);
 }
 
-// Reports a change of `endpoint` as the SDK would.
+// Reports a change of `endpoint` as @matter/node 0.18.1 would.
 function reportChange(endpoint: Endpoint, behaviorId: string, properties?: string[]): void {
     const behavior = endpoint.behaviors.supported[behaviorId];
     assert.ok(behavior !== undefined);
@@ -290,40 +324,6 @@ const expectUnreachable = (endpointId: EndpointId, reason: string) => (error: un
     assert.deepEqual(error.data, { endpointId, reason });
     return true;
 };
-
-const interactions: { name: string; call: (gateway: EndpointGateway, id: EndpointId) => Promise<unknown> }[] = [
-    { name: "read", call: (gateway, id) => gateway.read(id, ON_OFF, ON_OFF_ATTRIBUTE) },
-    { name: "write", call: (gateway, id) => gateway.write(id, ON_OFF, ON_TIME_ATTRIBUTE, 30) },
-    { name: "invoke", call: (gateway, id) => gateway.invoke(id, ON_OFF, TOGGLE_COMMAND) },
-];
-
-const operations: { name: string; call: (gateway: EndpointGateway, id: EndpointId) => unknown }[] = [
-    ...interactions,
-    { name: "describe", call: (gateway, id) => gateway.describe(id) },
-];
-
-const missingCluster = [
-    {
-        name: "read",
-        type: AttributeNotFoundError,
-        target: { attributeId: OCCUPIED_HEATING_SETPOINT },
-        call: (gateway: EndpointGateway, id: EndpointId) => gateway.read(id, THERMOSTAT, OCCUPIED_HEATING_SETPOINT),
-    },
-    {
-        name: "write",
-        type: AttributeNotFoundError,
-        target: { attributeId: OCCUPIED_HEATING_SETPOINT },
-        call: (gateway: EndpointGateway, id: EndpointId) =>
-            gateway.write(id, THERMOSTAT, OCCUPIED_HEATING_SETPOINT, 2000),
-    },
-    {
-        name: "invoke",
-        type: CommandNotFoundError,
-        target: { commandId: SETPOINT_RAISE_LOWER_COMMAND },
-        call: (gateway: EndpointGateway, id: EndpointId) =>
-            gateway.invoke(id, THERMOSTAT, SETPOINT_RAISE_LOWER_COMMAND, { mode: 0, amount: 1 }),
-    },
-];
 
 describe("MatterEndpointGateway", () => {
     for (const { name, call } of operations) {
@@ -562,6 +562,7 @@ describe("MatterEndpointGateway", () => {
 
         await assert.rejects(written, (error: unknown) => {
             assert.ok(error instanceof InteractionRejectedError);
+            assert.equal(error.code, "INTEGRATION_ERROR");
             assert.deepEqual(error.data, {
                 endpointId,
                 clusterId: BINDING,
@@ -583,6 +584,7 @@ describe("MatterEndpointGateway", () => {
 
             await assert.rejects(controller.endpoint.write(endpointId, cluster, attribute, 1), (error: unknown) => {
                 assert.ok(error instanceof AttributeNotFoundError);
+                assert.equal(error.code, "NOT_FOUND_ERROR");
                 assert.deepEqual(error.data, { endpointId, clusterId: cluster, attributeId: attribute });
                 return true;
             });
@@ -676,6 +678,7 @@ describe("MatterEndpointGateway", () => {
 
             await assert.rejects(controller.endpoint.invoke(endpointId, cluster, command), (error: unknown) => {
                 assert.ok(error instanceof CommandNotFoundError);
+                assert.equal(error.code, "NOT_FOUND_ERROR");
                 assert.deepEqual(error.data, { endpointId, clusterId: cluster, commandId: command });
                 return true;
             });

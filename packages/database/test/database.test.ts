@@ -141,7 +141,8 @@ describe("createSqliteDatabase", () => {
         writeFileSync(path, "this is not a SQLite database file");
         const database = createSqliteDatabase(path, new RecordingLogger());
 
-        await assert.rejects(database.start(), { code: "ERR_SQLITE_ERROR" });
+        // 26 is SQLITE_NOTADB.
+        await assert.rejects(database.start(), { code: "ERR_SQLITE_ERROR", errcode: 26 });
     });
 
     test("lets the error of SQLite through when another connection holds the write lock", async (context) => {
@@ -161,7 +162,8 @@ describe("createSqliteDatabase", () => {
         const path = temporaryDatabasePath(context);
         writeFileSync(path, "this is not a SQLite database file");
         const database = createSqliteDatabase(path, new RecordingLogger());
-        await assert.rejects(database.start());
+        // 26 is SQLITE_NOTADB.
+        await assert.rejects(database.start(), { code: "ERR_SQLITE_ERROR", errcode: 26 });
 
         await database.stop();
 

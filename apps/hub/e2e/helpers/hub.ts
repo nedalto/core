@@ -59,10 +59,6 @@ function hubCommand(): [string, ...string[]] {
     return installed ? [executable] : [process.execPath, executable];
 }
 
-const describeExit = ({ code, signal }: Exit): string => (signal === null ? `code ${code}` : `signal ${signal}`);
-
-const output = ({ stdout, stderr }: Exit): string => `stdout:\n${stdout}\nstderr:\n${stderr}`;
-
 // The hub as a process, started the way a service manager does: an environment and a configuration file.
 function launch(root: string, authToken: string | undefined) {
     const environment = Object.fromEntries(
@@ -89,6 +85,10 @@ function launch(root: string, authToken: string | undefined) {
     });
     return { child, exited };
 }
+
+const describeExit = ({ code, signal }: Exit): string => (signal === null ? `code ${code}` : `signal ${signal}`);
+
+const output = ({ stdout, stderr }: Exit): string => `stdout:\n${stdout}\nstderr:\n${stderr}`;
 
 // Resolves with "limit" if `promise` has not settled in `limitMs`, which bounds a hang and is not a wait.
 async function within<T>(promise: Promise<T>, limitMs: number): Promise<T | "limit"> {
@@ -129,26 +129,28 @@ export async function startHub(context: TestContext, options: HubOptions = {}): 
         new Promise((resolve, reject) => {
             let settled = false;
             let fileWatcher: FSWatcher | undefined;
-            const finish = (settle: () => void): void => {
+            function finish(settle: () => void): void {
                 settled = true;
+                // oxlint-disable-next-line eslint/no-use-before-define -- its callback calls this function
                 directoryWatcher.close();
                 fileWatcher?.close();
+                // oxlint-disable-next-line eslint/no-use-before-define -- its callback calls this function
                 globalThis.clearTimeout(limit);
                 settle();
-            };
-            const check = (): void => {
+            }
+            function check(): void {
                 const written = log();
                 if (pattern.test(written)) {
                     finish(() => resolve(written));
                 }
-            };
+            }
             // Node 26.15: on macOS a watcher on the directory reports hub.log being created but not the lines the hub
             // appends to it, so the file gets a watcher of its own once it exists.
-            const watchFile = (): void => {
+            function watchFile(): void {
                 if (fileWatcher === undefined && existsSync(logFile)) {
                     fileWatcher = watch(logFile, check);
                 }
-            };
+            }
             const directoryWatcher = watch(logPath, () => {
                 watchFile();
                 check();
@@ -158,7 +160,7 @@ export async function startHub(context: TestContext, options: HubOptions = {}): 
                 const message = `${pattern} did not reach hub.log in ${READY_LIMIT_MS}ms, it holds:\n${log()}`;
                 finish(() => reject(new Error(message)));
             }, READY_LIMIT_MS);
-            const watchExit = async (): Promise<void> => {
+            async function watchExit(): Promise<void> {
                 try {
                     const exit = await exited;
                     if (!settled) {
@@ -169,13 +171,13 @@ export async function startHub(context: TestContext, options: HubOptions = {}): 
                 } catch (error) {
                     finish(() => reject(error));
                 }
-            };
+            }
             void watchExit();
             // After the watcher exists, so that a line written between the two is not lost.
             check();
         });
 
-    const terminate = async (): Promise<void> => {
+    async function terminate(): Promise<void> {
         const unasked = child.exitCode !== null || child.signalCode !== null;
         if (!unasked) {
             child.kill("SIGTERM");
@@ -196,7 +198,7 @@ export async function startHub(context: TestContext, options: HubOptions = {}): 
         } else if (exit.code !== 0) {
             throw new Error(`the hub exited with ${describeExit(exit)} instead of 0:\n${output(exit)}`);
         }
-    };
+    }
     let stopping: Promise<void> | undefined;
     const stop = (): Promise<void> => (stopping ??= terminate());
     defer(context, stop);

@@ -55,7 +55,8 @@ describe("SqliteNodeRepository", () => {
         const { node } = await openDatabase(context);
         node.create(toNodeId(1n));
 
-        assert.throws(() => node.create(toNodeId(1n)));
+        // 1555 is SQLITE_CONSTRAINT_PRIMARYKEY.
+        assert.throws(() => node.create(toNodeId(1n)), { code: "ERR_SQLITE_ERROR", errcode: 1555 });
     });
 
     test("delete removes the node", async (context) => {

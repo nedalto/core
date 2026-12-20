@@ -122,7 +122,7 @@ export async function startLight(context: TestContext): Promise<SimulatedLight> 
 export async function startBridge(context: TestContext): Promise<SimulatedBridge> {
     const aggregator = new Endpoint(AggregatorEndpoint, { id: "aggregator" });
 
-    const addLight = async (name: string): Promise<BridgedLight> => {
+    async function addLight(name: string): Promise<BridgedLight> {
         const uniqueId = `nedalto-e2e-${name}`;
         const light = new Endpoint(BridgedOnOffLight, {
             id: name,
@@ -136,7 +136,7 @@ export async function startBridge(context: TestContext): Promise<SimulatedBridge
             },
             remove: () => light.delete(),
         };
-    };
+    }
 
     const node = await startNode(
         context,

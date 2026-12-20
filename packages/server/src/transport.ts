@@ -32,6 +32,13 @@ export interface WebSocketTransportDeps extends SubscriptionsDeps {
 /** The `server` section of the configuration, and the token that clients present. */
 export type WebSocketTransportOptions = ServerConfig & { readonly authToken: string };
 
+interface Open {
+    readonly server: Server;
+    readonly wss: WebSocketServer;
+    readonly heartbeat: NodeJS.Timeout;
+    readonly unsubscribes: readonly Unsubscribe[];
+}
+
 const HEARTBEAT_MS = 30_000;
 
 // The time a client has to answer the close of its connection. One that answers later still gets the close code,
@@ -68,13 +75,6 @@ function offeredToken(request: IncomingMessage): string | undefined {
 function declaredVersion(url: string | undefined): number | null {
     const version = URL.parse(url ?? "/", "http://localhost")?.searchParams.get("v");
     return /^\d+$/.test(version ?? "") ? Number(version) : null;
-}
-
-interface Open {
-    readonly server: Server;
-    readonly wss: WebSocketServer;
-    readonly heartbeat: NodeJS.Timeout;
-    readonly unsubscribes: readonly Unsubscribe[];
 }
 
 /**

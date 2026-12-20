@@ -18,7 +18,7 @@ export interface MatterDeps extends MatterControllerDeps {
 
 /**
  * A `Controller` on the SDK's default environment, which keeps its state under `storagePath`.
- * There is one per process, because the default environment is global.
+ * There is one per process, because @matter/general 0.18.1 keeps the default environment for the whole process.
  */
 export function createMatterController(
     storagePath: string,

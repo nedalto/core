@@ -241,7 +241,12 @@ describe("NodeUseCase", () => {
     test("decommission throws NodeNotFoundError, and contacts no device, when the node is not stored", async () => {
         const { bus, nodeGateway, useCase } = setup();
 
-        await assert.rejects(useCase.decommission(NODE), NodeNotFoundError);
+        await assert.rejects(useCase.decommission(NODE), (error) => {
+            assert.ok(error instanceof NodeNotFoundError);
+            assert.equal(error.code, "NOT_FOUND_ERROR");
+            assert.deepEqual(error.data, { nodeId: NODE });
+            return true;
+        });
 
         assert.deepEqual(nodeGateway.decommissionCalls, []);
         assert.deepEqual(bus.emitted, []);

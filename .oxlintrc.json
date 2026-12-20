@@ -9,6 +9,7 @@
   "options": { "typeAware": true },
   "env": { "node": true },
   "rules": {
+    "arrow-body-style": "error",
     "no-console": "warn",
     "no-restricted-imports": [
       "error",
@@ -25,7 +26,10 @@
         ]
       }
     ],
+    "no-use-before-define": ["error", { "ignoreTypeReferences": false }],
+    "prefer-arrow-callback": "error",
     "typescript/ban-ts-comment": "error",
+    "typescript/consistent-type-definitions": "error",
     "typescript/no-deprecated": "warn",
     "typescript/no-floating-promises": [
       "error",

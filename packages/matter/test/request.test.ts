@@ -33,6 +33,8 @@ function attributeOf(cluster: Cluster, id: number): Parameters<typeof writeReque
     return attribute;
 }
 
+const ON_TIME = attributeOf(OnOff, 0x4001);
+
 function commandOf(cluster: Cluster, id: number): Parameters<typeof invokeRequest>[2] {
     const command = Object.values(cluster.commands ?? {}).find((candidate) => candidate.id === id);
     assert.ok(command !== undefined);
@@ -43,13 +45,12 @@ function issuesOf(build: () => unknown): readonly ValidationIssue[] {
     let issues: readonly ValidationIssue[] = [];
     assert.throws(build, (error: unknown) => {
         assert.ok(error instanceof ValidationError);
+        assert.equal(error.code, "VALIDATION_ERROR");
         issues = error.data.issues;
         return true;
     });
     return issues;
 }
-
-const ON_TIME = attributeOf(OnOff, 0x4001);
 
 describe("writeRequest", () => {
     const misfitValues = [
@@ -69,7 +70,7 @@ describe("writeRequest", () => {
 
     test("throws ValidationError for an object with a key that starts with $ and is not a tag", () => {
         const [issue] = issuesOf(() => writeRequest(ENDPOINT, OnOff, ON_TIME, { $number: "30" }, ON_PEER));
-        // Not the type check of the SDK, which would also reject it, with another message.
+        // Not the type check of @matter/types 0.18.1, which would also reject it, with another message.
         assert.equal(issue?.path, "value");
         assert.match(issue.message, /not a valid tag/);
     });

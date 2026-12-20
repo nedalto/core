@@ -2,9 +2,11 @@
  * An integer as its canonical decimal.
  * The hub writes it only outside the safe range, ±(2^53 − 1), and accepts it inside the range too.
  */
+// oxlint-disable-next-line typescript/consistent-type-definitions -- TypeScript 7.0 lets no interface be a WireValue
 export type TaggedInteger = { readonly $integer: string };
 
 /** Bytes, as lowercase hexadecimal. */
+// oxlint-disable-next-line typescript/consistent-type-definitions -- TypeScript 7.0 lets no interface be a WireValue
 export type TaggedBytes = { readonly $bytes: string };
 
 /**

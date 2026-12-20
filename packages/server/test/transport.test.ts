@@ -198,7 +198,7 @@ describe("WebSocketTransport", () => {
     test("terminates a connection that does not answer a ping before the next one", async (context) => {
         context.mock.timers.enable({ apis: ["setInterval"] });
         const { transport } = await startTransport(context);
-        // The client of ws, which the WebSocket of Node is not, can leave the pings unanswered.
+        // The client of ws 8.23.2 can leave the pings unanswered, which the WebSocket of Node 26.15 cannot.
         const mute = new WsWebSocket(`ws://127.0.0.1:${transport.port}/?v=1`, [SUBPROTOCOL, TOKEN], {
             autoPong: false,
         });
