@@ -45,8 +45,8 @@ export interface EndpointShape {
     /** The endpoint this one hangs from, or `null` when it hangs from the root of the node. */
     readonly parentId: EndpointId | null;
 
-    /** The Matter device type id. */
-    readonly deviceType: number;
+    /** The Matter device type id, or `null` when the device has reported none. */
+    readonly deviceType: number | null;
     readonly clusters: readonly ClusterState[];
 }
 

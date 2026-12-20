@@ -49,6 +49,7 @@ It reports each change of an attribute value as `$endpoint:attribute-changed`, f
 ## Alternatives
 
 - **The behaviors of the endpoints**: they accept neither `abort` nor `icdAwaitTimeout`, so a request waits as long as the SDK does, and they report each failure with a different SDK class instead of a status.
+- **Exposing an endpoint only once its device type is known**, which would keep out one that a device names but does not have: @matter/node 0.18.1 learns the type with no change in the lifecycle of the endpoint, so the node gateway would have to report the endpoints of the node again on every change of its clusters.
 - **The clusters of the specification** (`ClusterType` from the global model): it answers whether the specification defines a cluster, not whether the device has it, and leaves vendor clusters out.
 - **The index that the hub gives its own fabric** (`peerAddress.fabricIndex`): it is not the device's when another ecosystem commissioned the device first, so the check would reject the index a read returns and accept one that the device replaces.
 - **Leaving out or rejecting any fabric index given**: left out, the device would store another index than the one given, without notice; rejected, a list read and written back would fail.
