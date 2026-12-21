@@ -218,7 +218,7 @@ A client works out whether an endpoint is reachable from what it already has:
 
 1. If `connection` of its node is not `connected`, no endpoint of the node is reachable.
 2. Otherwise, it looks for the first endpoint that has the cluster `0x39` (Bridged Device Basic Information), starting from the endpoint itself and going up through `parentId`, and the attribute `0x11` (Reachable) of that cluster decides.
-3. If none has that cluster, the endpoint is reachable.
+3. If none has that cluster, or the one found does not have that attribute, the endpoint is reachable.
 
 ## Versioning
 
