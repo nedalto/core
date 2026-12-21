@@ -77,6 +77,12 @@ function deviceTypeOf(peer: ClientNode, endpoint: Endpoint): number | null {
     return deviceType === EndpointType.UNKNOWN_DEVICE_TYPE ? null : deviceType;
 }
 
+// @matter/node 0.18.1: the state of a peer has a value for a mandatory attribute that its AttributeList leaves out,
+// although the device does not have it: a read of it fails as unsupported. An empty list says nothing: some devices
+// report one, or none, with their attributes, and the SDK then takes those it received (`ClientStructure`).
+const isListed = (attributeList: readonly number[], attributeId: number): boolean =>
+    attributeList.length === 0 || attributeList.includes(attributeId);
+
 /**
  * The `EndpointGateway` over the peers of the controller node, which reports on `bus` the changes of attributes, and of
  * the device type of an endpoint.
@@ -216,20 +222,19 @@ export class MatterEndpointGateway implements EndpointGateway {
         const behaviors = Object.values(endpoint.behaviors.supported).filter(ClusterBehavior.is);
         const clusters = behaviors.map((behavior): ClusterState => {
             const state = endpoint.stateOf(behavior.id);
+            const { attributeList, acceptedCommandList } = endpoint.globalsOf(behavior.id);
             const attributes: AttributeState[] = [];
             // @matter/types 0.18.1: `ClusterType.attributes()` leaves the global attributes out of the cluster.
             for (const [name, attribute] of Object.entries(behavior.cluster.attributes ?? {})) {
                 const value = state[name];
-                // @matter/node 0.18.1: reading synthesizes the default of a mandatory attribute, even one that the
-                // AttributeList of the peer omits, so only an optional attribute that was not reported has no value.
-                if (value !== undefined) {
+                if (value !== undefined && isListed(attributeList, attribute.id)) {
                     attributes.push({ id: attribute.id, value: normalizeValue(value) });
                 }
             }
             return {
                 id: behavior.cluster.id,
                 attributes,
-                acceptedCommands: [...endpoint.globalsOf(behavior.id).acceptedCommandList],
+                acceptedCommands: [...acceptedCommandList],
             };
         });
         const parent = endpoint.owner;
@@ -261,12 +266,13 @@ export class MatterEndpointGateway implements EndpointGateway {
         const endpointId = endpointIdOf(nodeId, endpoint);
         const attributes = behavior.cluster.attributes ?? {};
         const state = endpoint.stateOf(behavior.id);
+        const { attributeList } = endpoint.globalsOf(behavior.id);
         // @matter/node 0.18.1: a change without `properties` is about all of them, and one can name what is not in the
         // cluster, such as a global attribute, or an optional attribute left without a value when the peer drops it.
         for (const name of properties ?? Object.keys(attributes)) {
             const attribute = attributes[name];
             const value = state[name];
-            if (attribute !== undefined && value !== undefined) {
+            if (attribute !== undefined && value !== undefined && isListed(attributeList, attribute.id)) {
                 this.#bus.emit("$endpoint:attribute-changed", {
                     endpointId,
                     clusterId: behavior.cluster.id,

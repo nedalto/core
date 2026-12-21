@@ -4,6 +4,7 @@ import { describe, type TestContext, test } from "node:test";
 
 import { type Environment, MockNetwork, Network, Seconds, Timestamp, VendorId } from "@matter/main";
 import { BindingServer } from "@matter/main/behaviors/binding";
+import { BridgedDeviceBasicInformationBehavior } from "@matter/main/behaviors/bridged-device-basic-information";
 import { CarbonDioxideConcentrationMeasurementServer } from "@matter/main/behaviors/carbon-dioxide-concentration-measurement";
 import { DescriptorServer } from "@matter/main/behaviors/descriptor";
 import { MessagesServer } from "@matter/main/behaviors/messages";
@@ -79,6 +80,9 @@ const DESCRIPTOR_PARTS_LIST = 0x0003;
 const DESCRIPTOR_ATTRIBUTES_WITH_VALUE = [0x0000, 0x0001, 0x0002, DESCRIPTOR_PARTS_LIST];
 const GLOBAL_ATTRIBUTES = new Set([0xfff8, 0xfff9, 0xfffa, 0xfffb, 0xfffc, 0xfffd]);
 const CLUSTER_STATUS = 0x02;
+const BRIDGED_DEVICE_BASIC_INFORMATION = 0x39;
+const REACHABLE = 0x0011;
+const UNIQUE_ID = 0x0012;
 
 // Short, so that a request to a sleeping device fails as asleep after a second.
 const LIMIT = Seconds(1);
@@ -304,6 +308,36 @@ async function nameEndpointBeforeItsData(t: TestContext) {
     });
     await named;
     return { ...started, device, endpointId: toEndpointId(nodeId, 9) };
+}
+
+// A peer with a bridged light whose Bridged Device Basic Information does not list Reachable, which is mandatory, and
+// the number of the light.
+async function startLightWithoutReachable(t: TestContext) {
+    const network = new TestNetwork(t);
+    const bridge = await network.startBridge();
+    // @matter/node 0.18.1: unlike its server, the behavior gives an optional Reachable no value, and a device lists
+    // only the attributes with one.
+    const bridged = BridgedDeviceBasicInformationBehavior.alter({ attributes: { reachable: { optional: true } } });
+    const light = await bridge.add(
+        new Endpoint(OnOffLightDevice.with(bridged), {
+            id: "unlisted",
+            bridgedDeviceBasicInformation: { uniqueId: "unlisted" },
+        }),
+    );
+    return { peer: await network.peer(bridge.manualCode), number: light.number };
+}
+
+// A peer with a bridged light that is on and whose OnOff cluster reports an empty AttributeList, and the number of the
+// light.
+async function startLightWithEmptyList(t: TestContext) {
+    const network = new TestNetwork(t);
+    const bridge = await network.startBridge();
+    const light = await bridge.addLight("empty");
+    // @matter/node 0.18.1 works the list out from the attributes of the server, so the device overwrites it.
+    await light.act((agent) => {
+        Object.assign(agent.get(OnOffServer).state, { attributeList: [] });
+    });
+    return { peer: await network.peer(bridge.manualCode), number: light.number };
 }
 
 function serviceOf(endpoint: Endpoint): ChangeNotificationService {
@@ -845,6 +879,33 @@ describe("MatterEndpointGateway", () => {
         assert.equal(controller.endpoint.describe(endpointId).deviceType, OnOffPlugInUnitDevice.deviceType);
     });
 
+    test("describe leaves out an attribute that the device does not list", async (t) => {
+        const { peer, number } = await startLightWithoutReachable(t);
+        const gateway = gatewayOver(t, peer);
+        // @matter/node 0.18.1 gives the attribute a value all the same.
+        assert.equal(peer.endpoints.for(number).stateOf(BridgedDeviceBasicInformationBehavior).reachable, false);
+
+        const { clusters } = gateway.describe(idOf(peer, number));
+
+        const bridged = clusters.find(({ id }) => id === BRIDGED_DEVICE_BASIC_INFORMATION);
+        assert.ok(bridged !== undefined);
+        assert.ok(bridged.attributes.some(({ id }) => id === UNIQUE_ID));
+        assert.ok(!bridged.attributes.some(({ id }) => id === REACHABLE));
+    });
+
+    test("describe keeps the attributes of a cluster whose device reports an empty attribute list", async (t) => {
+        const { peer, number } = await startLightWithEmptyList(t);
+        const gateway = gatewayOver(t, peer);
+        assert.deepEqual(peer.endpoints.for(number).globalsOf("onOff").attributeList, []);
+
+        const { clusters } = gateway.describe(idOf(peer, number));
+
+        assert.deepEqual(
+            clusters.find(({ id }) => id === ON_OFF)?.attributes.find(({ id }) => id === ON_OFF_ATTRIBUTE),
+            { id: ON_OFF_ATTRIBUTE, value: true },
+        );
+    });
+
     test("reports only the attributes with a value among the properties of a change", async (t) => {
         const network = new TestNetwork(t);
         const { manualCode } = await network.startDevice();
@@ -868,6 +929,26 @@ describe("MatterEndpointGateway", () => {
         reportChange(peer.endpoints.for(1), "descriptor");
 
         assert.deepEqual(new Set(attributeIdsOf(bus)), new Set(DESCRIPTOR_ATTRIBUTES_WITH_VALUE));
+    });
+
+    test("reports no change of an attribute that the device does not list", async (t) => {
+        const { peer, number } = await startLightWithoutReachable(t);
+        const bus = new RecordingBus();
+        gatewayOver(t, peer, bus);
+
+        reportChange(peer.endpoints.for(number), "bridgedDeviceBasicInformation", ["reachable", "uniqueId"]);
+
+        assert.deepEqual(attributeIdsOf(bus), [UNIQUE_ID]);
+    });
+
+    test("reports the changes of a cluster whose device reports an empty attribute list", async (t) => {
+        const { peer, number } = await startLightWithEmptyList(t);
+        const bus = new RecordingBus();
+        gatewayOver(t, peer, bus);
+
+        reportChange(peer.endpoints.for(number), "onOff", ["onOff"]);
+
+        assert.deepEqual(attributeIdsOf(bus), [ON_OFF_ATTRIBUTE]);
     });
 
     test("reports a change of the shape for a change of the descriptor that names its device types, or nothing", async (t) => {
