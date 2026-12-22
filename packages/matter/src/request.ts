@@ -71,6 +71,11 @@ const isInteger = (value: number | bigint): boolean => typeof value === "bigint"
 // Where `carried` misses or changes what `given` holds. An integer must arrive as it is, and a number with decimals
 // keeps the precision of its field.
 function lostIn(given: unknown, carried: unknown, at: string): string | undefined {
+    // @matter/types 0.18.1: a byte string comes back from `encodeTlv` and `decodeTlv` as the same `Uint8Array`, which
+    // the comparison would otherwise walk byte by byte, up to 65 536 of them in a field with no maximum.
+    if (given === carried) {
+        return undefined;
+    }
     if (typeof given === "number" || typeof given === "bigint") {
         if (typeof carried !== "number" && typeof carried !== "bigint") {
             return at;
