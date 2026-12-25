@@ -26,8 +26,9 @@ The exact rules are in [the protocol](../protocol.md#handshake).
 
 ## Consequences
 
+One token serves every client: it grants everything, does not expire and cannot be revoked for one client alone, and nothing limits the attempts to guess it.
 The token must be a valid subprotocol, an RFC 9110 §5.6.2 token, so the hub refuses to start with one that is not, naming the variable.
-A token issued by the hub, such as a JWT, would fit as it is: base64url and the dots are token characters.
 The token travels in a header that tools do not hide as they hide `Authorization`.
 The hub checks no `Origin`: another site cannot send a token it does not have.
-A client gets its token before it connects: a login would need an HTTP endpoint, or methods served before authentication.
+
+Revisit with a credential per client: a token that the hub issues, such as a JWT, would fit in the handshake as it is, and a login would need an HTTP endpoint, or methods served before authentication.
