@@ -19,7 +19,7 @@ An object with a key that starts with `$` is one of these tags, and has that key
 The hub writes `$integer` only outside the safe range, and takes it inside the range too, so a client can tag every integer of a 64-bit field.
 An untagged number beyond the safe range is a double, from a field with decimals or from a device that sent an integer out of the range of its field.
 A number that a device reports as NaN or an infinity arrives as `null`.
-`matterId` of `node.getInfo` has the same form as an integer of a value.
+`matterId` of `node.getInfo` has the same form as an integer of a value, nearly always the tagged one, so a client compares it by its content.
 
 A value is invalid params when:
 
@@ -205,7 +205,7 @@ With `room:removed`, the client sets to `null` the `roomId` of the endpoints tha
 - `connected`: the hub has a session and a live subscription with the node, and its data is up to date.
 - `reconnecting`: the hub is trying to recover the connection; it also appears when the hub starts, before the first connection, and in the `node:added` of a node that has just been commissioned.
 - `waiting-for-discovery`: the node seems to be offline, with no address left to try, and the hub waits for the device to announce itself on the network; a device that sleeps (an ICD of type LIT) also gets here when it does not check in on time.
-- `disconnected`: the hub is not trying (as it starts or stops), which does not mean that the device is off.
+- `disconnected`: the hub is not trying, which does not mean that the device is off: it is starting or stopping, or its Matter storage no longer has the node, which then stays so, with none of its endpoints in the snapshot, until `node.decommission` removes it.
 
 The hub gives the value as it is, and how to present it is up to the client: for example, whether `reconnecting` counts as available or whether it waits before warning.
 A node that is not `connected` is not gone: it stays in `node.list` and in the snapshot until `node:removed`.

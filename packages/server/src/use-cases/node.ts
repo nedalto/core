@@ -2,7 +2,6 @@ import type { ClientEventBus } from "@nedalto/contract/client-events.ts";
 import type { NodeId } from "@nedalto/contract/common/ids.ts";
 import type { Transactor } from "@nedalto/contract/database/ports.ts";
 import type { EndpointRepository } from "@nedalto/contract/endpoint/ports.ts";
-import type { DeviceEndpoint, EndpointRecord } from "@nedalto/contract/endpoint/types.ts";
 import type { Logger } from "@nedalto/contract/logger/ports.ts";
 import { NodeNotFoundError } from "@nedalto/contract/node/errors.ts";
 import type { NodeGateway, NodeRepository } from "@nedalto/contract/node/ports.ts";
@@ -52,10 +51,9 @@ export class NodeUseCase {
      * If the transaction fails, the device is taken out of the fabric again and the error is thrown.
      */
     async commission(setupCode: string): Promise<NodeId> {
-        const { nodeId, endpoints } = await this.#nodeGateway.commission(setupCode);
-        let records: EndpointRecord[];
+        const nodeId = await this.#nodeGateway.commission(setupCode);
         try {
-            records = this.#store(nodeId, endpoints);
+            this.adopt(nodeId);
         } catch (error) {
             // Left in the fabric, no client would see the device until the next start adopts it, and one in no other
             // fabric would usually need a factory reset to be commissioned again: @matter/node 0.18.1 makes a device
@@ -63,7 +61,6 @@ export class NodeUseCase {
             await this.#leaveFabric(nodeId);
             throw error;
         }
-        this.#announce(nodeId, records);
         return nodeId;
     }
 
@@ -73,7 +70,16 @@ export class NodeUseCase {
      * endpoints, which come with the next change of its endpoints.
      */
     adopt(nodeId: NodeId): void {
-        this.#announce(nodeId, this.#store(nodeId, this.#nodeGateway.endpointsOf(nodeId) ?? []));
+        const endpoints = this.#nodeGateway.endpointsOf(nodeId) ?? [];
+        const records = this.#transactor.run(() => {
+            this.#nodeRepository.create(nodeId);
+            return endpoints.map((endpoint) => this.#endpointRepository.create(endpoint));
+        });
+        this.#bus.emit("node:added", {
+            node: { id: nodeId, connection: this.#nodeGateway.connectionOf(nodeId) },
+            endpoints: records.flatMap((record) => this.#endpointView.stateOf(record) ?? []),
+            timestamp: Date.now(),
+        });
     }
 
     /**
@@ -120,23 +126,6 @@ export class NodeUseCase {
             throw error;
         }
         this.#bus.emit("node:removed", { nodeId: id, timestamp: Date.now() });
-    }
-
-    #store(nodeId: NodeId, endpoints: readonly DeviceEndpoint[]): EndpointRecord[] {
-        return this.#transactor.run(() => {
-            this.#nodeRepository.create(nodeId);
-            return endpoints.map((endpoint) => this.#endpointRepository.create(endpoint));
-        });
-    }
-
-    // Called right after `#store`, with no `await` in between, so that no event about the node reaches a client before
-    // this one.
-    #announce(nodeId: NodeId, records: readonly EndpointRecord[]): void {
-        this.#bus.emit("node:added", {
-            node: { id: nodeId, connection: this.#nodeGateway.connectionOf(nodeId) },
-            endpoints: records.flatMap((record) => this.#endpointView.stateOf(record) ?? []),
-            timestamp: Date.now(),
-        });
     }
 
     async #leaveFabric(nodeId: NodeId): Promise<void> {

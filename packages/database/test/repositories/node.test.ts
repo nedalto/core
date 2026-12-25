@@ -39,16 +39,12 @@ describe("SqliteNodeRepository", () => {
         assert.equal(node.findById(toNodeId(1n)), null);
     });
 
-    test("lists the nodes ordered by id across the uint64 range", async (context) => {
+    test("lists the nodes ordered by id", async (context) => {
         const { node } = await openDatabase(context);
-        // Stored as int64, the last two come first unless the query puts them last.
-        const ids = [1n, 2n ** 63n, 2n ** 64n - 1n].map(toNodeId);
-        const created = ids
-            .toReversed()
-            .map((id) => node.create(id))
-            .toReversed();
+        const second = node.create(toNodeId(2n));
+        const first = node.create(toNodeId(1n));
 
-        assert.deepEqual(node.findAll(), created);
+        assert.deepEqual(node.findAll(), [first, second]);
     });
 
     test("refuses a second node with the same id", async (context) => {

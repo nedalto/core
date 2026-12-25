@@ -1,5 +1,5 @@
 import "../sdk-config.ts";
-import { Bytes, ObserverGroup } from "@matter/main";
+import { Bytes, Crypto, ObserverGroup } from "@matter/main";
 import { BasicInformationClient } from "@matter/main/behaviors/basic-information";
 import { BridgedDeviceBasicInformationClient } from "@matter/main/behaviors/bridged-device-basic-information";
 import {
@@ -10,17 +10,17 @@ import {
     NodeConnectionState,
     type ServerNode,
 } from "@matter/main/node";
-import { ManualPairingCodeCodec, type QrCodeData, QrPairingCodeCodec } from "@matter/main/types";
+import { ManualPairingCodeCodec, NodeId as SdkNodeId, type QrCodeData, QrPairingCodeCodec } from "@matter/main/types";
 
-import { InternalError, ValidationError } from "@nedalto/contract/common/errors.ts";
-import { type NodeId, parseNodeId } from "@nedalto/contract/common/ids.ts";
+import { ValidationError } from "@nedalto/contract/common/errors.ts";
+import { type NodeId, parseNodeId, toNodeId } from "@nedalto/contract/common/ids.ts";
 import { NAME_MAX_BYTES } from "@nedalto/contract/common/names.ts";
 import type { DeviceEventBus } from "@nedalto/contract/device-events.ts";
 import type { DeviceEndpoint } from "@nedalto/contract/endpoint/types.ts";
 import type { Logger } from "@nedalto/contract/logger/ports.ts";
 import { NodeNotFoundError } from "@nedalto/contract/node/errors.ts";
 import type { NodeGateway } from "@nedalto/contract/node/ports.ts";
-import type { CommissioningResult, NodeConnection, NodeInfo } from "@nedalto/contract/node/types.ts";
+import type { NodeConnection, NodeInfo } from "@nedalto/contract/node/types.ts";
 
 import { endpointIdOf, isExposed, nodeIdOf, peerOf } from "../addressing.ts";
 import { classifyCommissioningError, classifyDecommissioningError } from "../classify.ts";
@@ -132,26 +132,19 @@ export class MatterNodeGateway implements NodeGateway {
         this.#peers.clear();
     }
 
-    async commission(setupCode: string): Promise<CommissioningResult> {
+    async commission(setupCode: string): Promise<NodeId> {
         const options = this.#commissioningOptions(setupCode);
-        let peer: ClientNode;
+        // Random, so that no device gets the id of another, even after the Matter storage is lost: see
+        // `docs/decisions/0001-identity-of-nodes-endpoints-and-rooms.md`.
+        const matterId = SdkNodeId.randomOperationalNodeId(this.#controller.env.get(Crypto));
         try {
-            peer = await this.#controller.peers.commission(options);
+            await this.#controller.peers.commission({ ...options, nodeId: matterId });
         } catch (error) {
             throw classifyCommissioningError(error);
         }
-
-        // From here the device belongs to the fabric: a failure below leaves it there, unknown to the caller.
-        // @matter/node 0.18.1: for a newly commissioned peer, `commission()` returns after the initial read of
-        // the peer's structure (unless `autoStateInitialize` is false), so its endpoints and Basic Information
-        // are already available.
-        const nodeId = this.#nodeIdOf(peer);
-        if (nodeId === undefined) {
-            throw new InternalError("Commissioned node has no peer address");
-        }
-        const endpoints = this.#deviceEndpoints(nodeId, peer);
-        this.#logger.info("commissioned", nodeId, endpoints.length);
-        return { nodeId, endpoints };
+        const nodeId = toNodeId(matterId);
+        this.#logger.info("commissioned", nodeId);
+        return nodeId;
     }
 
     async decommission(nodeId: NodeId, force = false): Promise<void> {
@@ -204,7 +197,11 @@ export class MatterNodeGateway implements NodeGateway {
         if (!peer.lifecycle.isSeeded) {
             return null;
         }
-        return this.#deviceEndpoints(nodeId, peer);
+        // @matter/node 0.18.1: `endpoints` indexes the whole tree, unlike `parts`, which holds only the direct children
+        // and would miss what a bridge exposes.
+        return peer.endpoints
+            .filter(isExposed)
+            .map((endpoint) => ({ nodeId, number: endpoint.number, name: defaultName(peer, endpoint) }));
     }
 
     #observePeer(peer: ClientNode): void {
@@ -262,14 +259,6 @@ export class MatterNodeGateway implements NodeGateway {
             observed.nodeId = nodeId;
         }
         return nodeId;
-    }
-
-    #deviceEndpoints(nodeId: NodeId, peer: ClientNode): DeviceEndpoint[] {
-        // @matter/node 0.18.1: `endpoints` indexes the whole tree, unlike `parts`, which holds only the direct children
-        // and would miss what a bridge exposes.
-        return peer.endpoints
-            .filter(isExposed)
-            .map((endpoint) => ({ nodeId, number: endpoint.number, name: defaultName(peer, endpoint) }));
     }
 
     #commissioningOptions(setupCode: string): CommissioningClient.CommissioningOptions {

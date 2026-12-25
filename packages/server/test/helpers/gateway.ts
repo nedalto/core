@@ -4,12 +4,12 @@ import type { EndpointGateway } from "@nedalto/contract/endpoint/ports.ts";
 import type { AttributeValue, DeviceEndpoint, EndpointShape } from "@nedalto/contract/endpoint/types.ts";
 import { NodeNotFoundError } from "@nedalto/contract/node/errors.ts";
 import type { NodeGateway } from "@nedalto/contract/node/ports.ts";
-import type { CommissioningResult, NodeConnection, NodeInfo } from "@nedalto/contract/node/types.ts";
+import type { NodeConnection, NodeInfo } from "@nedalto/contract/node/types.ts";
 
 /** A `NodeGateway` that answers from what a test sets and keeps what it was asked. */
 export class FakeNodeGateway implements NodeGateway {
     /** What `commission` resolves with. */
-    commissioned: CommissioningResult | undefined;
+    commissioned: NodeId | undefined;
 
     /** What `commission` throws, once, in place of commissioning. */
     commissionFailure: Error | undefined;
@@ -33,7 +33,7 @@ export class FakeNodeGateway implements NodeGateway {
      */
     readonly endpoints = new Map<NodeId, readonly DeviceEndpoint[] | null>();
 
-    async commission(setupCode: string): Promise<CommissioningResult> {
+    async commission(setupCode: string): Promise<NodeId> {
         this.commissionCalls.push(setupCode);
         const failure = this.commissionFailure;
         this.commissionFailure = undefined;

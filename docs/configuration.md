@@ -21,10 +21,10 @@ Under the log path it writes `hub.log`, its own log, and `matter/hub.log`, the l
 Rotated files are named `YYYYMMDD-HHmm-N-hub.log`, with `N` counting from 1, and `hub.log.txt` lists them so that the oldest are deleted past `maxFiles`; a rotated file missing from that list is never deleted.
 
 Back up and restore the `NEDALTO_STORAGE_PATH` directory as a whole.
-The hub names devices after the ids that the Matter storage in it gave them, so a part restored from another moment can name the wrong devices.
-The hub does not start when its database holds devices and its Matter storage none, as after restoring one without the other: restore the whole directory from one backup.
-Without a backup, start over: move `hub.db` away and commission each device again, through a commissioning window that another of its controllers opens or after a factory reset, which takes it out of every other one too.
-Nor does the hub start when its database has a newer schema than it knows, as after going back to an earlier version of the hub: update the hub again, or restore the whole directory from a backup made before the update.
+A device that is in `hub.db` and not in `matter/`, as after restoring one without the other, stays `disconnected`, and the hub warns of it in its log as it starts: restore the whole directory from one backup.
+Without a backup, reset the device to its factory settings, which takes it out of its other controllers too, and commission it again: it comes as a new node, without the names and rooms of the old one, which a client can remove.
+If the whole of `matter/` was lost, a commissioning window that another of its controllers opens is enough, without the reset.
+The hub does not start when its database has a newer schema than it knows, as after going back to an earlier version of the hub: update the hub again, or restore the whole directory from a backup made before the update.
 
 The token has no default and none is generated.
 It must be at least 8 characters long.

@@ -21,8 +21,7 @@ export class SqliteEndpointRepository implements EndpointRepository {
 
     constructor(connection: DatabaseSync) {
         this.#findById = connection.prepare(`SELECT ${COLUMNS} FROM endpoints WHERE ${KEY}`);
-        // `node_id < 0` puts last the node ids of 2^63 and more, which are stored negative.
-        this.#findAll = connection.prepare(`SELECT ${COLUMNS} FROM endpoints ORDER BY node_id < 0, node_id, number`);
+        this.#findAll = connection.prepare(`SELECT ${COLUMNS} FROM endpoints ORDER BY node_id, number`);
         this.#findByNode = connection.prepare(`SELECT ${COLUMNS} FROM endpoints WHERE node_id = ? ORDER BY number`);
         this.#insert = connection.prepare(
             `INSERT INTO endpoints (node_id, number, name) VALUES (?, ?, ?) RETURNING ${COLUMNS}`,

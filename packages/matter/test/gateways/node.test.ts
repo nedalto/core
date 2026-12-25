@@ -24,6 +24,7 @@ import {
 } from "@nedalto/contract/node/errors.ts";
 
 import { MatterNodeGateway, toNodeConnection } from "../../src/gateways/node.ts";
+import { normalizeInteger } from "../../src/normalize.ts";
 import { RecordingBus } from "../helpers/bus.ts";
 import { QuietLogger } from "../helpers/logger.ts";
 import { type TestDevice, TestNetwork, untilConnected } from "../helpers/network.ts";
@@ -90,7 +91,8 @@ async function namesAfterAdding(t: TestContext, endpoint: Endpoint) {
     const network = new TestNetwork(t);
     const bridge = await network.startBridge();
     const { controller, bus } = await network.startController();
-    const { nodeId, endpoints } = await controller.node.commission(bridge.manualCode);
+    const nodeId = await controller.node.commission(bridge.manualCode);
+    const endpoints = controller.node.endpointsOf(nodeId) ?? [];
     const gained = bus.next(
         "$node:endpoints-changed",
         () => (controller.node.endpointsOf(nodeId)?.length ?? 0) > endpoints.length + endpoint.parts.size,
@@ -134,16 +136,29 @@ describe("toNodeConnection", () => {
 });
 
 describe("MatterNodeGateway", () => {
-    test("commission joins the device of a manual pairing code and returns its node and endpoint", async (t) => {
+    test("commission joins the device of a manual pairing code and returns its node once its structure is read", async (t) => {
         const network = new TestNetwork(t);
         const { manualCode } = await network.startDevice();
         const { controller } = await network.startController();
 
-        const { nodeId, endpoints } = await controller.node.commission(manualCode);
+        const nodeId = await controller.node.commission(manualCode);
 
         // Endpoint 0 holds the administration of the node, so the light is never it.
-        assert.deepEqual(endpoints, [{ nodeId, number: 1, name: "Test Light" }]);
+        assert.deepEqual(controller.node.endpointsOf(nodeId), [{ nodeId, number: 1, name: "Test Light" }]);
         assert.equal(controller.node.getInfo(nodeId)?.id, nodeId);
+    });
+
+    test("commission gives a node an id that a controller with a new storage does not give again", async (t) => {
+        const network = new TestNetwork(t);
+        const { qrCode } = await network.startDevice();
+        const { controller } = await network.startController();
+        const { qrCode: otherCode } = await network.startDevice();
+        const { controller: renewed } = await network.startController();
+
+        const nodeId = await controller.node.commission(qrCode);
+        const otherId = await renewed.node.commission(otherCode);
+
+        assert.notEqual(otherId, nodeId);
     });
 
     test("commission joins the device of a QR payload", async (t) => {
@@ -151,9 +166,9 @@ describe("MatterNodeGateway", () => {
         const { qrCode } = await network.startDevice();
         const { controller } = await network.startController();
 
-        const result = await controller.node.commission(qrCode);
+        const nodeId = await controller.node.commission(qrCode);
 
-        assert.equal(result.endpoints.length, 1);
+        assert.equal(controller.node.endpointsOf(nodeId)?.length, 1);
     });
 
     const nameCases = [
@@ -190,10 +205,10 @@ describe("MatterNodeGateway", () => {
             const { manualCode } = await network.startDevice(device);
             const { controller } = await network.startController();
 
-            const result = await controller.node.commission(manualCode);
+            const nodeId = await controller.node.commission(manualCode);
 
             assert.deepEqual(
-                result.endpoints.map(({ name }) => name),
+                controller.node.endpointsOf(nodeId)?.map(({ name }) => name),
                 [expected],
             );
         });
@@ -204,10 +219,10 @@ describe("MatterNodeGateway", () => {
         const { manualCode } = await network.startBridge();
         const { controller } = await network.startController();
 
-        const result = await controller.node.commission(manualCode);
+        const nodeId = await controller.node.commission(manualCode);
 
         assert.deepEqual(
-            result.endpoints.map(({ number, name }) => [number, name]),
+            controller.node.endpointsOf(nodeId)?.map(({ number, name }) => [number, name]),
             [
                 [1, "Test Bridge"],
                 [2, "light-1"],
@@ -313,7 +328,7 @@ describe("MatterNodeGateway", () => {
             const bridge = await network.startBridge();
             const started = await network.startController();
             const { controller, bus } = started;
-            const { nodeId } = await controller.node.commission(bridge.manualCode);
+            const nodeId = await controller.node.commission(bridge.manualCode);
             await untilConnected(started, nodeId);
             const before = bus.emitted.length;
 
@@ -339,7 +354,7 @@ describe("MatterNodeGateway", () => {
         const { manualCode, device } = await network.startDevice();
         const started = await network.startController();
         const { controller } = started;
-        const { nodeId } = await controller.node.commission(manualCode);
+        const nodeId = await controller.node.commission(manualCode);
         await untilConnected(started, nodeId);
 
         const [first, second] = await Promise.allSettled([
@@ -368,7 +383,7 @@ describe("MatterNodeGateway", () => {
         const { manualCode, device } = await network.startDevice();
         const started = await network.startController();
         const { controller, bus } = started;
-        const { nodeId } = await controller.node.commission(manualCode);
+        const nodeId = await controller.node.commission(manualCode);
         await untilConnected(started, nodeId);
         await device.close();
 
@@ -390,16 +405,17 @@ describe("MatterNodeGateway", () => {
         const { manualCode } = await network.startDevice({ nodeLabel: "Kitchen light" });
         const { controller } = await network.startController();
         const before = Date.now();
-        const { nodeId } = await controller.node.commission(manualCode);
+        const nodeId = await controller.node.commission(manualCode);
         const after = Date.now();
 
         const reported = controller.node.getInfo(nodeId);
 
         assert.ok(reported !== null);
-        const { commissionedAt, matterId, ...info } = reported;
+        const { commissionedAt, ...info } = reported;
 
         assert.deepEqual(info, {
             id: nodeId,
+            matterId: normalizeInteger(parseNodeId(nodeId)),
             label: "Kitchen light",
             vendorName: "Nedalto Test",
             productName: "Test Light",
@@ -409,7 +425,6 @@ describe("MatterNodeGateway", () => {
             softwareVersion: 3,
             softwareVersionString: "3.0.0",
         });
-        assert.equal(matterId, Number(parseNodeId(nodeId)));
         assert.ok(commissionedAt !== null && commissionedAt >= before && commissionedAt <= after);
     });
 
@@ -474,7 +489,7 @@ describe("MatterNodeGateway", () => {
         const { controller, bus } = await network.startController();
         const connected = bus.next("$node:connection-changed", ({ connection }) => connection === "connected");
 
-        const { nodeId } = await controller.node.commission(manualCode);
+        const nodeId = await controller.node.commission(manualCode);
 
         // @matter/node 0.18.1: `commission()` returns after the initial read, before the subscription is live.
         assert.equal(controller.node.connectionOf(nodeId), "reconnecting");
@@ -486,7 +501,7 @@ describe("MatterNodeGateway", () => {
         const { manualCode, device } = await network.startDevice();
         const started = await network.startController();
         const { controller, bus } = started;
-        const { nodeId } = await controller.node.commission(manualCode);
+        const nodeId = await controller.node.commission(manualCode);
         await untilConnected(started, nodeId);
         const stopped = bus.next("$node:connection-changed", ({ connection }) => connection !== "connected");
 
@@ -520,7 +535,7 @@ describe("MatterNodeGateway", () => {
         const network = new TestNetwork(t);
         const { device, manualCode } = await network.startDevice();
         const started = await network.startController();
-        const { nodeId } = await started.controller.node.commission(manualCode);
+        const nodeId = await started.controller.node.commission(manualCode);
         await untilConnected(started, nodeId);
         const deleted = started.bus.next("$node:deleted");
         const [fabric] = device.env.get(FabricManager);
@@ -553,7 +568,8 @@ describe("MatterNodeGateway", () => {
         const firstBus = new RecordingBus();
         const firstGateway = new MatterNodeGateway(new QuietLogger(), firstBus, first);
         await first.start();
-        const { nodeId, endpoints } = await firstGateway.commission(manualCode);
+        const nodeId = await firstGateway.commission(manualCode);
+        const endpoints = firstGateway.endpointsOf(nodeId) ?? [];
         const discoveredBefore = discovered(first).length;
         firstGateway.close();
         await first.close();
@@ -585,7 +601,7 @@ describe("MatterNodeGateway", () => {
         t.after(() => gateway.close());
         await server.start();
 
-        const { nodeId } = await gateway.commission(manualCode);
+        const nodeId = await gateway.commission(manualCode);
 
         assert.equal(discovered(server).length, 1);
         assert.deepEqual(gateway.list(), [nodeId]);
@@ -595,7 +611,8 @@ describe("MatterNodeGateway", () => {
         const network = new TestNetwork(t);
         const bridge = await network.startBridge();
         const { controller, bus } = await network.startController();
-        const { nodeId, endpoints } = await controller.node.commission(bridge.manualCode);
+        const nodeId = await controller.node.commission(bridge.manualCode);
+        const endpoints = controller.node.endpointsOf(nodeId) ?? [];
         // Within the notice, before anything else could run.
         const listed = new Promise((resolve) => {
             const unsubscribe = bus.on("$node:endpoints-changed", ({ nodeId: id }) => {
@@ -616,7 +633,8 @@ describe("MatterNodeGateway", () => {
         const network = new TestNetwork(t);
         const bridge = await network.startBridge();
         const { controller, bus } = await network.startController();
-        const { nodeId, endpoints } = await controller.node.commission(bridge.manualCode);
+        const nodeId = await controller.node.commission(bridge.manualCode);
+        const endpoints = controller.node.endpointsOf(nodeId) ?? [];
         const light = await bridge.addLight("light-3");
         await bus.next("$node:endpoints-changed", () => controller.node.endpointsOf(nodeId)?.length === 4);
         const listed = new Promise((resolve) => {
@@ -638,7 +656,7 @@ describe("MatterNodeGateway", () => {
         const network = new TestNetwork(t);
         const bridge = await network.startBridge();
         const { controller, bus } = await network.startController();
-        const { nodeId } = await controller.node.commission(bridge.manualCode);
+        const nodeId = await controller.node.commission(bridge.manualCode);
         const complete = bus.next(
             "$node:endpoints-changed",
             () => controller.node.endpointsOf(nodeId)?.some(({ number }) => number === 51) === true,
@@ -706,7 +724,7 @@ describe("MatterNodeGateway", () => {
         const { controller, bus } = await network.startController();
 
         // @matter/node 0.18.1: the SDK reports the clusters of endpoint 0 changed several times meanwhile.
-        const { nodeId } = await controller.node.commission(manualCode);
+        const nodeId = await controller.node.commission(manualCode);
 
         assert.deepEqual(
             bus.emitted.filter(
@@ -725,7 +743,7 @@ describe("MatterNodeGateway", () => {
         const network = new TestNetwork(t);
         const bridge = await network.startBridge();
         const { controller, bus } = await network.startController();
-        const { nodeId } = await controller.node.commission(bridge.manualCode);
+        const nodeId = await controller.node.commission(bridge.manualCode);
         const light = await bridge.addLight("light-3");
         await bus.next("$node:endpoints-changed", () => controller.node.endpointsOf(nodeId)?.length === 4);
         const changed = bus.next("$endpoint:shape-changed");

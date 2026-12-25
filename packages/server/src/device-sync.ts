@@ -1,6 +1,5 @@
 import type { ClientEventMap } from "@nedalto/contract/client-events.ts";
 import type { EventBus, Unsubscribe } from "@nedalto/contract/common/bus.ts";
-import { InternalError } from "@nedalto/contract/common/errors.ts";
 import type { EndpointId, NodeId } from "@nedalto/contract/common/ids.ts";
 import type { Lifecycle } from "@nedalto/contract/common/lifecycle.ts";
 import type { Transactor } from "@nedalto/contract/database/ports.ts";
@@ -64,26 +63,17 @@ class DeviceSync implements Lifecycle {
     }
 
     async start(): Promise<void> {
-        const stored = this.#nodeRepository.findAll().map(({ id }) => id);
-        const controlled = this.#nodeGateway.list();
-        // @matter/node 0.18.1: a fabric made anew numbers its nodes from 1 (`ControllerBehavior`), and they would take
-        // the names and rooms of the stored ones.
-        if (stored.length > 0 && controlled.length === 0) {
-            throw new InternalError(
-                "The database has nodes and the Matter storage none: restore the whole storage directory from one backup",
-            );
-        }
-        const listed = new Set(controlled);
+        const stored = new Set(this.#nodeRepository.findAll().map(({ id }) => id));
+        const controlled = new Set(this.#nodeGateway.list());
         for (const id of stored) {
-            if (listed.has(id)) {
+            if (controlled.has(id)) {
                 this.#reconcile(id);
             } else {
                 this.#logger.warn("node is stored but the controller does not have it", id);
             }
         }
-        const kept = new Set(stored);
         for (const id of controlled) {
-            if (!kept.has(id)) {
+            if (!stored.has(id)) {
                 this.#logger.warn("node is in the controller but not stored, storing it", id);
                 this.#nodeUseCase.adopt(id);
             }
@@ -194,8 +184,7 @@ class DeviceSync implements Lifecycle {
  * What keeps the database and the clients in step with the controller, over `deps`: it acts on each notice of the
  * controller about a node or an endpoint that the database holds, and on no other, and at `start()` settles what
  * changed while it was not listening.
- * Nothing happens until `start()`, which rejects with `InternalError` when the database holds nodes and the controller
- * none, and with what the database throws when what it finds cannot be stored.
+ * Nothing happens until `start()`, which rejects with what the database throws when what it finds cannot be stored.
  * Start it before anything that commissions, such as the transport: a commissioning under way would be adopted, and
  * would then fail to store its node and take the device out of the fabric.
  * See `docs/decisions/0008-hub-database-in-step-with-the-controller.md`.
