@@ -34,7 +34,7 @@ describe("validateGetParams", () => {
     });
 
     test("rejects a missing id and an id that is not an endpoint id in its canonical form", () => {
-        for (const params of [{}, { id: "endpoint_10_02" }, { id: "endpoint_10_0" }, { id: 2 }]) {
+        for (const params of [{}, { id: `${ID}_` }, { id: "endpoint_000000000000000a_0" }, { id: 2 }]) {
             assert.deepEqual(rejectedPaths(validateGetParams, params), ["id"], JSON.stringify(params));
         }
     });

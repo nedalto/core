@@ -1,6 +1,5 @@
 import type { NodeId } from "../common/ids.ts";
 import type { TaggedInteger } from "../common/wire.ts";
-import type { DeviceEndpoint } from "../endpoint/types.ts";
 
 /** What is stored for a node. */
 export interface NodeRecord {
@@ -43,10 +42,4 @@ export interface NodeInfo {
     readonly hardwareVersion: number;
     readonly softwareVersion: number;
     readonly softwareVersionString: string;
-}
-
-/** A node that joined the fabric, with the endpoints it exposes. */
-export interface CommissioningResult {
-    readonly nodeId: NodeId;
-    readonly endpoints: readonly DeviceEndpoint[];
 }

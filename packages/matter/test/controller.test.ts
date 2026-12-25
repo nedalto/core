@@ -32,7 +32,7 @@ describe("MatterController", () => {
         const bridge = await network.startBridge();
         const started = await network.startController();
         const { controller, bus } = started;
-        const { nodeId } = await controller.node.commission(bridge.manualCode);
+        const nodeId = await controller.node.commission(bridge.manualCode);
         await untilConnected(started, nodeId);
         const before = bus.emitted.length;
 

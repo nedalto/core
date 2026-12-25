@@ -1,6 +1,6 @@
 import type { NodeId } from "../common/ids.ts";
 import type { DeviceEndpoint } from "../endpoint/types.ts";
-import type { CommissioningResult, NodeConnection, NodeInfo, NodeRecord } from "./types.ts";
+import type { NodeConnection, NodeInfo, NodeRecord } from "./types.ts";
 
 /** Persistence of nodes. */
 export interface NodeRepository {
@@ -22,16 +22,16 @@ export interface NodeRepository {
  */
 export interface NodeGateway {
     /**
-     * Joins the device that the setup code names to the fabric, from its manual pairing code or its QR payload.
-     * It stores nothing: persisting the result is up to the caller.
-     * The endpoints of the result leave out endpoint 0, which holds the node's own administration.
+     * Joins the device that the setup code names to the fabric, from its manual pairing code or its QR payload, and
+     * returns the id of its node once the controller has read its structure, which `endpointsOf` then gives.
+     * It stores nothing: persisting the node is up to the caller.
      *
      * Throws `ValidationError` for a setup code that cannot be read or a QR payload that names several devices.
      * Throws `CommissioningRejectedError` when the device refuses the fabric, as `already-commissioned` for one
      * dropped with `decommission(nodeId, true)`, which keeps the fabric until it is factory reset.
      * Throws `CommissioningFailedError` when the device is not found or pairing fails.
      */
-    commission(setupCode: string): Promise<CommissioningResult>;
+    commission(setupCode: string): Promise<NodeId>;
 
     /**
      * Removes the node from the fabric, so the hub no longer controls it.
@@ -58,8 +58,8 @@ export interface NodeGateway {
     getInfo(nodeId: NodeId): NodeInfo | null;
 
     /**
-     * The endpoints the node has now, as `commission` returns them, or `null` before the controller has read its
-     * structure.
+     * The endpoints the node has now, or `null` before the controller has read its structure.
+     * They leave out endpoint 0, which holds the node's own administration.
      *
      * Throws `NodeNotFoundError` for an unknown node.
      */

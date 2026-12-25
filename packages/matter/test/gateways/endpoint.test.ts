@@ -128,8 +128,8 @@ async function commissionLight(t: TestContext) {
     const network = new TestNetwork(t);
     const { manualCode, device } = await network.startDevice();
     const started = await network.startController();
-    const { nodeId, endpoints } = await started.controller.node.commission(manualCode);
-    const [light] = endpoints;
+    const nodeId = await started.controller.node.commission(manualCode);
+    const [light] = started.controller.node.endpointsOf(nodeId) ?? [];
     assert.ok(light !== undefined);
     return { ...started, network, device, nodeId, endpointId: toEndpointId(nodeId, light.number) };
 }
@@ -164,7 +164,7 @@ async function commissionMessages(t: TestContext) {
         new Endpoint(OnOffLightDevice.with(RecordingMessagesServer), { id: "messages" }),
     );
     const started = await network.startController();
-    const { nodeId } = await started.controller.node.commission(bridge.manualCode);
+    const nodeId = await started.controller.node.commission(bridge.manualCode);
     return { ...started, endpointId: toEndpointId(nodeId, number) };
 }
 
@@ -183,7 +183,7 @@ async function commissionBindings(t: TestContext, { shared = false } = {}) {
     const { number } = await bridge.add(new Endpoint(OnOffLightDevice.with(BindingServer), { id: "bindings" }));
     const started = await network.startController();
     const code = shared ? await network.share(bridge) : bridge.manualCode;
-    const { nodeId } = await started.controller.node.commission(code);
+    const nodeId = await started.controller.node.commission(code);
     return { ...started, endpointId: toEndpointId(nodeId, number) };
 }
 
@@ -270,7 +270,7 @@ async function deviceTypeOnRestart(t: TestContext, deviceTypes?: readonly number
     const plug = await startOn(t, environment, OnOffPlugInUnitDevice);
     const started = await network.startController();
     const { manualPairingCode } = plug.state.commissioning.pairingCodes;
-    const { nodeId } = await started.controller.node.commission(manualPairingCode);
+    const nodeId = await started.controller.node.commission(manualPairingCode);
     await untilConnected(started, nodeId);
     const endpointId = toEndpointId(nodeId, 1);
     const reported = new Promise<number | null>((resolve) => {
@@ -293,7 +293,7 @@ async function nameEndpointBeforeItsData(t: TestContext) {
     const device = await startOn(t, network.environment(), OnOffLightDevice);
     const started = await network.startController();
     const { manualPairingCode } = device.state.commissioning.pairingCodes;
-    const { nodeId } = await started.controller.node.commission(manualPairingCode);
+    const nodeId = await started.controller.node.commission(manualPairingCode);
     await untilConnected(started, nodeId);
     const named = started.bus.next(
         "$node:endpoints-changed",
@@ -667,7 +667,7 @@ describe("MatterEndpointGateway", () => {
             new Endpoint(OnOffLightDevice.with(RefusingOnOffServer), { id: "refusing" }),
         );
         const { controller } = await network.startController();
-        const { nodeId } = await controller.node.commission(bridge.manualCode);
+        const nodeId = await controller.node.commission(bridge.manualCode);
         const endpointId = toEndpointId(nodeId, number);
 
         await assert.rejects(controller.endpoint.invoke(endpointId, ON_OFF, TOGGLE_COMMAND), (error: unknown) => {
@@ -810,7 +810,8 @@ describe("MatterEndpointGateway", () => {
         const network = new TestNetwork(t);
         const { manualCode } = await network.startBridge();
         const { controller } = await network.startController();
-        const { nodeId, endpoints } = await controller.node.commission(manualCode);
+        const nodeId = await controller.node.commission(manualCode);
+        const endpoints = controller.node.endpointsOf(nodeId) ?? [];
         const [aggregator, ...lights] = endpoints.map(({ number }) => toEndpointId(nodeId, number));
         assert.ok(aggregator !== undefined);
         assert.equal(lights.length, 2);
@@ -826,7 +827,8 @@ describe("MatterEndpointGateway", () => {
         const bridge = await network.startBridge();
         await bridge.addStrip("strip");
         const { controller } = await network.startController();
-        const { nodeId, endpoints } = await controller.node.commission(bridge.manualCode);
+        const nodeId = await controller.node.commission(bridge.manualCode);
+        const endpoints = controller.node.endpointsOf(nodeId) ?? [];
         // The aggregator, the two lights, and then the strip with its outlets.
         const [aggregator, , , strip, ...outlets] = endpoints.map(({ number }) => toEndpointId(nodeId, number));
         assert.ok(aggregator !== undefined && strip !== undefined);

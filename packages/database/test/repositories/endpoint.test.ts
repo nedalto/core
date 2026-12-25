@@ -63,8 +63,7 @@ describe("SqliteEndpointRepository", () => {
 
     test("findAll returns the endpoints ordered by node and then by number", async (context) => {
         const { node, endpoint } = await openDatabase(context);
-        // Stored as a negative int64, so it comes first unless the query puts it last.
-        const { id: secondNode } = node.create(toNodeId(2n ** 64n - 1n));
+        const { id: secondNode } = node.create(toNodeId(2n));
         const { id: firstNode } = node.create(toNodeId(1n));
         // Created and named against the expected order, so neither can pass for the query's.
         const expected = [

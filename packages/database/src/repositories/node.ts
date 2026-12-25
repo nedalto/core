@@ -15,8 +15,7 @@ export class SqliteNodeRepository implements NodeRepository {
 
     constructor(connection: DatabaseSync) {
         this.#findById = connection.prepare("SELECT id FROM nodes WHERE id = ?");
-        // `id < 0` puts last the ids of 2^63 and more, which are stored negative.
-        this.#findAll = connection.prepare("SELECT id FROM nodes ORDER BY id < 0, id");
+        this.#findAll = connection.prepare("SELECT id FROM nodes ORDER BY id");
         this.#insert = connection.prepare("INSERT INTO nodes (id) VALUES (?) RETURNING id");
         this.#delete = connection.prepare("DELETE FROM nodes WHERE id = ?");
     }

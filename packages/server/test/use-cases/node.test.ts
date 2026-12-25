@@ -25,7 +25,8 @@ function setup() {
     const nodeRepository = new MemoryNodeRepository();
     const endpointRepository = new MemoryEndpointRepository();
     const nodeGateway = new FakeNodeGateway();
-    nodeGateway.commissioned = { nodeId: NODE, endpoints: [FIRST, SECOND] };
+    nodeGateway.commissioned = NODE;
+    nodeGateway.endpoints.set(NODE, [FIRST, SECOND]);
     const endpointGateway = new FakeEndpointGateway();
     endpointGateway.shapes.set(recordOf(FIRST).id, LIGHT_SHAPE);
     endpointGateway.shapes.set(recordOf(SECOND).id, LIGHT_SHAPE);

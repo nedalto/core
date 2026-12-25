@@ -68,7 +68,8 @@ describe("nodeHandlers", () => {
 
     test("node.commission commissions the setup code it is given and returns the id of the node", async () => {
         const { nodeGateway, handlers } = setup();
-        nodeGateway.commissioned = { nodeId: NODE, endpoints: [] };
+        nodeGateway.commissioned = NODE;
+        nodeGateway.endpoints.set(NODE, []);
 
         assert.equal(await handlers["node.commission"]({ setupCode: "MT:Y.K90AFN00KA0648G00" }), NODE);
         assert.deepEqual(nodeGateway.commissionCalls, ["MT:Y.K90AFN00KA0648G00"]);

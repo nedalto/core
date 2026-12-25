@@ -13,22 +13,22 @@ import {
     toRoomId,
 } from "../../src/common/ids.ts";
 
-// Both ends of the uint64 range, and 1, the first node id @matter/node 0.18.1 assigns (`ControllerBehavior`).
-const MATTER_IDS = [0n, 1n, 2n ** 64n - 1n];
+// Both ends of the uint64 range.
+const MATTER_IDS = [0n, 2n ** 64n - 1n];
 
 // Both ends of what isRoomId accepts.
 const ROW_IDS = [0n, 2n ** 63n - 1n];
 
 describe("toNodeId", () => {
-    test("writes node_ and the Matter node id in decimal", () => {
-        assert.equal(toNodeId(10n), "node_10");
-        assert.equal(toNodeId(2n ** 64n - 1n), "node_18446744073709551615");
+    test("writes node_ and the Matter node id in 16 hexadecimal digits", () => {
+        assert.equal(toNodeId(10n), "node_000000000000000a");
+        assert.equal(toNodeId(2n ** 64n - 1n), "node_ffffffffffffffff");
     });
 });
 
 describe("toEndpointId", () => {
-    test("writes endpoint_, the Matter node id and the endpoint number in decimal, joined with underscores", () => {
-        assert.equal(toEndpointId(toNodeId(10n), 2), "endpoint_10_2");
+    test("writes endpoint_, the digits of the node id and the endpoint number in decimal, joined with underscores", () => {
+        assert.equal(toEndpointId(toNodeId(10n), 12), "endpoint_000000000000000a_12");
     });
 });
 
@@ -63,28 +63,28 @@ describe("parseRoomId", () => {
 });
 
 describe("isNodeId", () => {
-    test("accepts node_ and a decimal without leading zeros across the uint64 range, as toNodeId writes them", () => {
+    test("accepts node_ and 16 hexadecimal digits across the uint64 range, as toNodeId writes them", () => {
         for (const matterId of MATTER_IDS) {
             assert.equal(isNodeId(toNodeId(matterId)), true, String(matterId));
         }
     });
 
-    test("rejects another form of the number or the prefix, a number above 2^64 - 1 and what is not a string", () => {
+    test("rejects another form of the number or the prefix, more or fewer digits and what is not a string", () => {
         for (const value of [
             "",
             "node_",
-            "node_010",
-            "node_+10",
-            "node_10.0",
-            "node_1e1",
             "node_a",
-            " node_10",
-            "node_10 ",
-            "Node_10",
-            "node-10",
-            "10",
+            "node_10",
+            "node_00000000000000a",
+            "node_0000000000000000a",
+            "node_000000000000000A",
+            "node_000000000000000g",
+            "node_0x0000000000000a",
+            " node_000000000000000a",
+            "node_000000000000000a ",
+            "Node_000000000000000a",
+            "node-000000000000000a",
             "000000000000000a",
-            `node_${2n ** 64n}`,
             10,
             10n,
             null,
@@ -110,24 +110,25 @@ describe("isEndpointId", () => {
         }
     });
 
-    test("rejects endpoint 0 or above 65534, a node above 2^64 - 1, another form and what is not a string", () => {
+    test("rejects endpoint 0 or above 65534, another form and what is not a string", () => {
         for (const value of [
-            "endpoint_10_0",
-            "endpoint_10_65535",
-            "endpoint_10_99999",
-            "endpoint_10_100000",
-            "endpoint_10_02",
-            "endpoint_10_+2",
-            "endpoint_10_2.0",
-            " endpoint_10_2",
-            "endpoint_10_2 ",
-            "endpoint_10_",
-            "endpoint_10",
-            "endpoint_010_2",
-            `endpoint_${2n ** 64n}_2`,
-            "endpoint_10-2",
-            "Endpoint_10_2",
-            "node_10_2",
+            "endpoint_000000000000000a_0",
+            "endpoint_000000000000000a_65535",
+            "endpoint_000000000000000a_99999",
+            "endpoint_000000000000000a_100000",
+            "endpoint_000000000000000a_02",
+            "endpoint_000000000000000a_+2",
+            "endpoint_000000000000000a_2.0",
+            " endpoint_000000000000000a_2",
+            "endpoint_000000000000000a_2 ",
+            "endpoint_000000000000000a_",
+            "endpoint_000000000000000a",
+            "endpoint_10_2",
+            "endpoint_0000000000000000a_2",
+            "endpoint_000000000000000A_2",
+            "endpoint_000000000000000a-2",
+            "Endpoint_000000000000000a_2",
+            "node_000000000000000a_2",
             "000000000000000a-2",
             2,
             null,

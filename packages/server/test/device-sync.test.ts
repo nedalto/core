@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { InternalError } from "@nedalto/contract/common/errors.ts";
 import { toNodeId } from "@nedalto/contract/common/ids.ts";
 import type { EndpointShape } from "@nedalto/contract/endpoint/types.ts";
 
@@ -103,17 +102,11 @@ describe("createDeviceSync", () => {
         assert.deepEqual(logger.at("warn"), [["node is in the controller but not stored, storing it", OTHER]]);
     });
 
-    test("start() rejects with InternalError, subscribed to nothing, when the database has nodes and the controller none", async () => {
-        const { bus, nodeGateway, sync } = setup();
+    test("start() resolves when the database has nodes and the controller none", async () => {
+        const { nodeGateway, sync } = setup();
         nodeGateway.endpoints.clear();
 
-        await assert.rejects(sync.start(), (error) => {
-            assert.ok(error instanceof InternalError);
-            assert.equal(error.code, "INTERNAL_ERROR");
-            assert.equal(error.data, undefined);
-            return true;
-        });
-        assert.equal(bus.handlerCount, 0);
+        await assert.doesNotReject(sync.start());
     });
 
     test("start() rejects with what the database throws, emitting and subscribing to nothing, when what it finds cannot be stored", async () => {

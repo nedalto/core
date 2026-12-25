@@ -120,6 +120,9 @@ export class TestNetwork {
         const index = ++this.#hosts;
         const environment = new Environment(`test-${index}`);
         const crypto = MockCrypto(index);
+        // @matter/general 0.18.1: the mock always draws the same bytes otherwise, so every node would get the id of its
+        // controller, and a device would refuse a second fabric, for which it would draw the key of the first.
+        crypto.entropic = true;
         environment.set(Entropy, crypto);
         environment.set(Crypto, crypto);
         environment.set(StorageService, new MockStorageService(environment));
@@ -149,7 +152,7 @@ export class TestNetwork {
     async commissionAndRestart(manualCode: string): Promise<{ nodeId: NodeId; restarted: TestController }> {
         const environment = this.environment();
         const { controller } = await this.startController(environment);
-        const { nodeId } = await controller.node.commission(manualCode);
+        const nodeId = await controller.node.commission(manualCode);
         await controller.stop();
         return { nodeId, restarted: this.controller(environment) };
     }
@@ -172,14 +175,9 @@ export class TestNetwork {
      * of a window that it opens to share the device: the device gives the fabric of the next controller its second
      * index, while that controller gives its own fabric the first.
      */
-    async share({ device, manualCode }: TestDevice): Promise<string> {
+    async share({ manualCode }: TestDevice): Promise<string> {
         const other = await this.peer(manualCode);
         const { manualPairingCode } = await other.openEnhancedCommissioningWindow();
-        // @matter/protocol 0.18.1: with the same mock randomness, the device would draw the key of the first fabric
-        // again for the second, and refuse it (`createCertificateSigningRequest` in `FailsafeContext.js`).
-        const crypto = device.env.get(Crypto);
-        assert.ok("entropic" in crypto);
-        crypto.entropic = true;
         return manualPairingCode;
     }
 
