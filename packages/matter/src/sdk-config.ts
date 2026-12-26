@@ -12,9 +12,11 @@ config.loadProcessEnv = false;
 config.loadProcessArgv = false;
 config.loadConfigFile = false;
 
+// @matter/general 0.18.1: this driver syncs each commit to the disk, so a power cut takes nothing that the SDK has
+// stored, such as a device that has just joined.
 // @matter/nodejs 0.18.1: the default environment copies this into its `storage.driver` variable when it is
 // created, which is after this file runs.
-config.storageDriver = "sqlite";
+config.storageDriver = "wal";
 
 // @matter/nodejs 0.18.1: the SDK's process manager would handle SIGINT and SIGTERM by interrupting the SDK
 // on its own, but the hub stops it in order from its own handlers.

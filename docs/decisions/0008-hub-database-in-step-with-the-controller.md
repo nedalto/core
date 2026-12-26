@@ -10,7 +10,7 @@ The two part ways:
 
 - A device changes its endpoints by itself: a bridge gains and loses the devices behind it, also while the hub is down, and an update of its firmware can give an endpoint another shape.
 - The controller deletes a node by itself when the device leaves the fabric of the hub.
-- After a failure, one can have a node that the other lacks: the process died between the commissioning and the write, a power cut took the last writes of the Matter storage (@matter/nodejs 0.18.1 opens it with `synchronous = NORMAL`), or one was restored from an older backup than the other.
+- After a failure, one can have a node that the other lacks: the hub died after writing only one of the two, or one was restored from an older backup than the other.
 
 ## Decision
 
@@ -19,9 +19,9 @@ The database is the record of the nodes and endpoints of the hub, and `DeviceSyn
 - When the endpoints of a node may have changed, it compares those that the controller has with those stored, by endpoint number, stores the difference in one transaction, and then emits `endpoint:removed` and `endpoint:added`.
   Comparing is idempotent: each notice finds the difference that is left, also the one that an earlier notice failed to store.
 - When the shape of an endpoint changes (its clusters, their attributes or accepted commands, or its device type), it emits `endpoint:shape-changed` with the whole endpoint, which the client puts in place of its own.
-- When the controller no longer has a node, it deletes the node and emits `node:removed`, or does nothing if the node is not stored.
+- When the controller no longer has a node, it deletes the node and emits `node:removed`.
 
-At `start()`, before it subscribes to the notices, it compares the endpoints of every stored node, and settles the nodes that only one of the two has:
+At `start()`, it compares the endpoints of every stored node, and settles the nodes that only one of the two has:
 
 - It warns of a stored node that the controller does not have, which stays until a client removes it: no other device takes its id ([0001](0001-identity-of-nodes-endpoints-and-rooms.md)).
 - It stores a node that only the controller has, and warns of it.
@@ -29,14 +29,14 @@ At `start()`, before it subscribes to the notices, it compares the endpoints of 
 ## Alternatives
 
 - **The Matter storage as the record**, with the database holding only names and rooms: there would be nothing to keep in step, but every endpoint that comes and goes would depend on a report of the SDK that nothing repeats, where a comparison repairs the one that was lost.
-- **Not starting when the controller has none of the stored nodes**: it would point out a storage restored in part, but a power cut right after the first commissioning can leave the same, and only deleting the database would start the hub again.
+- **Not starting when the controller has none of the stored nodes**: it would point out a storage restored in part, but if the Matter storage was lost without a backup, only deleting the database would start the hub again.
 - **Deleting the stored nodes that the controller does not have**: restoring the right Matter storage would bring the devices back without their names and rooms.
 
 ## Consequences
 
 An endpoint is its node and its number: a bridge that reuses a number at once, which the Matter specification forbids, gives the new device the id, name and room of the old one.
 
-When the hub dies, the Matter storage can lack the last minute of what the devices reported, and some seconds more after a power cut.
+When the hub dies or loses power, the Matter storage can lack the last minute of what the devices reported.
 The next `start()` deletes an endpoint that a bridge gained in that time, which comes back when the node connects, without its name and room.
 What a device changed while the hub was down reaches the controller when the node connects again, usually after `start()`: it then comes as notices like any other.
 
