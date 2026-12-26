@@ -44,6 +44,7 @@ export interface EndpointGateway {
 
     /**
      * Writes an attribute on the device, which acknowledges it before this resolves.
+     * Begins and ends an atomic write for an attribute that the device takes only in one.
      * An entry of a fabric-scoped list leaves out its `fabricIndex`, which the device sets, or gives the one that a
      * read returns.
      *
@@ -51,8 +52,8 @@ export interface EndpointGateway {
      * Throws `ValidationError` for a value that does not fit the type of the attribute or would not reach the device as
      * given, or that does not keep the form of values (`docs/decisions/0004-integers-and-bytes-of-device-values.md`).
      * Throws `InteractionRejectedError` when the device refuses the write with any other status, as it does for a
-     * read-only attribute; it leaves the attribute as it was, but for a list too large for one message, which goes
-     * entry by entry.
+     * read-only attribute; it leaves the attribute as it was, but for a list too large for one message, which the
+     * device applies entry by entry outside an atomic write.
      * Throws `EndpointUnreachableError` when the device does not answer.
      */
     write(endpointId: EndpointId, clusterId: number, attributeId: number, value: AttributeValue): Promise<void>;

@@ -10,7 +10,7 @@ import {
     EndpointType,
     type ServerNode,
 } from "@matter/main/node";
-import type { ClientRequest, ResultStatus, WriteResult } from "@matter/main/protocol";
+import type { ClientRequest, Invoke, ResultStatus, Write, WriteResult } from "@matter/main/protocol";
 import { AttributeId, ClusterId, CommandId, Status } from "@matter/main/types";
 
 import { IntegrationError, ValidationError, type ValidationIssue } from "@nedalto/contract/common/errors.ts";
@@ -26,6 +26,7 @@ import type { EndpointGateway } from "@nedalto/contract/endpoint/ports.ts";
 import type { AttributeState, AttributeValue, ClusterState, EndpointShape } from "@nedalto/contract/endpoint/types.ts";
 
 import { endpointIdOf, endpointOf, isExposed, nodeIdOf, type PeerEndpoint } from "../addressing.ts";
+import { atomically, type CommandOutcome } from "../atomic-write.ts";
 import { classifyAttributeStatus, classifyCommandStatus, classifyInteractionError } from "../classify.ts";
 import { normalizeValue } from "../normalize.ts";
 import { invokeRequest, readRequest, writeRequest } from "../request.ts";
@@ -82,6 +83,28 @@ function deviceTypeOf(peer: ClientNode, endpoint: Endpoint): number | null {
 // report one, or none, with their attributes, and the SDK then takes those it received (`ClientStructure`).
 const isListed = (attributeList: readonly number[], attributeId: number): boolean =>
     attributeList.length === 0 || attributeList.includes(attributeId);
+
+// These two give back what the device refuses, instead of throwing it: they run inside `#limited`, which takes an error
+// for one of the SDK.
+async function sendWrite(peer: ClientNode, request: Write & Limited): Promise<ResultStatus | undefined> {
+    const statuses: WriteResult.AttributeStatus[] = await peer.interaction.write(request);
+    return statuses.find(({ status }) => status !== Status.Success);
+}
+
+async function sendCommand(peer: ClientNode, request: Invoke & Limited): Promise<CommandOutcome> {
+    let refused: ResultStatus | undefined;
+    let response: unknown;
+    for await (const chunk of peer.interaction.invoke(request)) {
+        for (const result of chunk) {
+            if (result.kind === "cmd-status" && result.status !== Status.Success) {
+                refused ??= result;
+            } else if (result.kind === "cmd-response") {
+                response = result.data;
+            }
+        }
+    }
+    return { refused, response };
+}
 
 /**
  * The `EndpointGateway` over the peers of the controller node, which reports on `bus` the changes of attributes, and of
@@ -153,25 +176,34 @@ export class MatterEndpointGateway implements EndpointGateway {
     async write(endpointId: EndpointId, clusterId: number, attributeId: number, value: AttributeValue): Promise<void> {
         assertAddressable(clusterId, { path: "attributeId", id: attributeId });
         const { peer, endpoint } = this.#resolve(endpointId);
-        const cluster = endpoint.behaviors.forCluster(ClusterId(clusterId))?.cluster;
+        const behavior = endpoint.behaviors.forCluster(ClusterId(clusterId));
         const attribute =
-            cluster === undefined
+            behavior === undefined
                 ? undefined
-                : Object.values(cluster.attributes ?? {}).find((candidate) => candidate.id === attributeId);
-        if (cluster === undefined || attribute === undefined) {
+                : Object.values(behavior.cluster.attributes ?? {}).find((candidate) => candidate.id === attributeId);
+        if (behavior === undefined || attribute === undefined) {
             throw new AttributeNotFoundError(endpointId, clusterId, attributeId);
         }
+        const { cluster } = behavior;
 
         // @matter/node 0.18.1: not `peerAddress.fabricIndex`, which is the index that the hub gave its own fabric.
         const request = writeRequest(endpoint.number, cluster, attribute, value, peer.fabricIndexOnPeer);
 
-        const statuses: WriteResult.AttributeStatus[] = await this.#limited(
-            endpointId,
-            clusterId,
-            { attributeId },
-            (limits) => peer.interaction.write({ ...request, ...limits }),
-        );
-        const refused = statuses.find(({ status }) => status !== Status.Success);
+        // Matter Core 1.4.1 § 7.15: a device takes an attribute of this quality only in an atomic write, which this
+        // command of the cluster begins and ends. One that the device does not list goes on its own, for the device to
+        // say that it does not have it.
+        const { attributeList } = endpoint.globalsOf(behavior.id);
+        const isAtomic = attribute.schema.effectiveQuality.atomic && isListed(attributeList, attributeId);
+        const atomicRequest = isAtomic ? cluster.commands?.["atomicRequest"] : undefined;
+
+        const refused = await this.#limited(endpointId, clusterId, { attributeId }, (limits) => {
+            const write = (): Promise<ResultStatus | undefined> => sendWrite(peer, { ...request, ...limits });
+            return atomicRequest === undefined
+                ? write()
+                : atomically(attributeId, write, (args) =>
+                      sendCommand(peer, { ...invokeRequest(endpoint.number, cluster, atomicRequest, args), ...limits }),
+                  );
+        });
         if (refused !== undefined) {
             throw classifyAttributeStatus(endpointId, clusterId, attributeId, refused);
         }
@@ -196,21 +228,9 @@ export class MatterEndpointGateway implements EndpointGateway {
 
         const request = invokeRequest(endpoint.number, cluster, command, args);
 
-        // The refusal is thrown and the response normalized after the loop, not inside it, where an error would be
-        // taken for one of the SDK.
-        let refused: ResultStatus | undefined;
-        let response: unknown;
-        await this.#limited(endpointId, clusterId, { commandId }, async (limits) => {
-            for await (const chunk of peer.interaction.invoke({ ...request, ...limits })) {
-                for (const result of chunk) {
-                    if (result.kind === "cmd-status" && result.status !== Status.Success) {
-                        refused ??= result;
-                    } else if (result.kind === "cmd-response") {
-                        response = result.data;
-                    }
-                }
-            }
-        });
+        const { refused, response } = await this.#limited(endpointId, clusterId, { commandId }, (limits) =>
+            sendCommand(peer, { ...request, ...limits }),
+        );
         if (refused !== undefined) {
             throw classifyCommandStatus(endpointId, clusterId, commandId, refused);
         }
@@ -289,9 +309,9 @@ export class MatterEndpointGateway implements EndpointGateway {
         }
     }
 
-    // Only the abort of this request tells that it timed out, which @matter/main 0.18.1 throws in several shapes. The
-    // abort comes 5 s after the limit, which leaves time to answer to a sleeping device that wakes at the end of its
-    // wait; at the limit itself, it would fire first and the device would never fail as asleep (ADR 0003).
+    // The requests of `run` share one abort, and only it tells that they timed out: @matter/main 0.18.1 throws it in
+    // several shapes. It comes 5 s after the limit, which leaves time to answer to a sleeping device that wakes at the
+    // end of its wait; at the limit itself, it would fire first and the device would never fail as asleep (ADR 0003).
     async #limited<T>(
         endpointId: EndpointId,
         clusterId: number,

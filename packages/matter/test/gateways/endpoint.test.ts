@@ -9,10 +9,13 @@ import { CarbonDioxideConcentrationMeasurementServer } from "@matter/main/behavi
 import { DescriptorServer } from "@matter/main/behaviors/descriptor";
 import { MessagesServer } from "@matter/main/behaviors/messages";
 import { OnOffServer } from "@matter/main/behaviors/on-off";
+import { ThermostatServer } from "@matter/main/behaviors/thermostat";
 import { ConcentrationMeasurement } from "@matter/main/clusters/concentration-measurement";
 import { Messages } from "@matter/main/clusters/messages";
+import { Thermostat } from "@matter/main/clusters/thermostat";
 import { OnOffLightDevice } from "@matter/main/devices/on-off-light";
 import { OnOffPlugInUnitDevice } from "@matter/main/devices/on-off-plug-in-unit";
+import { ThermostatDevice } from "@matter/main/devices/thermostat";
 import { BridgedNodeEndpoint } from "@matter/main/endpoints/bridged-node";
 import { EventModel } from "@matter/main/model";
 import { ChangeNotificationService, type ClientNode, Endpoint, ServerNode } from "@matter/main/node";
@@ -49,6 +52,8 @@ const REMOVE_FABRIC_COMMAND = 0x0a;
 // The Thermostat is in the specification, but a light does not have it.
 const THERMOSTAT = 0x0201;
 const OCCUPIED_HEATING_SETPOINT = 0x12;
+const PRESETS = 0x50;
+const SCHEDULES = 0x51;
 const SETPOINT_RAISE_LOWER_COMMAND = 0x00;
 // A cluster of a manufacturer, which the light does not have.
 const VENDOR_CLUSTER = 0xfff1fc01;
@@ -72,6 +77,14 @@ const MESSAGE = {
     messageControl: {},
     startTime: null,
     messageText: "Dinner is ready",
+};
+// The preset that the thermostat comes with, as a read returns it.
+const BUILT_IN_PRESET = {
+    presetHandle: { $bytes: "01" },
+    presetScenario: Thermostat.PresetScenario.Occupied,
+    name: "Home",
+    heatingSetpoint: 2100,
+    builtIn: true,
 };
 const CO2_MEASUREMENT = 0x040d;
 const MEASURED_VALUE = 0x0000;
@@ -184,6 +197,45 @@ async function commissionBindings(t: TestContext, { shared = false } = {}) {
     const started = await network.startController();
     const code = shared ? await network.share(bridge) : bridge.manualCode;
     const nodeId = await started.controller.node.commission(code);
+    return { ...started, endpointId: toEndpointId(nodeId, number) };
+}
+
+// A preset to add, whose handle the device gives.
+const newPreset = (name: string, presetScenario = Thermostat.PresetScenario.Occupied) => ({
+    presetHandle: null,
+    presetScenario,
+    name,
+    heatingSetpoint: 1700,
+    builtIn: null,
+});
+
+// A started controller that has commissioned a bridge with a thermostat whose presets are all for when someone is home,
+// and which runs `onAtomicRequest` before it takes each atomic request.
+async function commissionThermostat(t: TestContext, onAtomicRequest = () => {}) {
+    class PresetsServer extends ThermostatServer.with("Heating", "Presets") {
+        override async atomicRequest(request: Thermostat.AtomicRequest): Promise<Thermostat.AtomicResponse> {
+            onAtomicRequest();
+            return super.atomicRequest(request);
+        }
+    }
+    const { presetScenario } = BUILT_IN_PRESET;
+    const presetTypeFeatures = new Thermostat.PresetTypeFeatures({ supportsNames: true });
+    const network = new TestNetwork(t);
+    const bridge = await network.startBridge();
+    const { number } = await bridge.add(
+        new Endpoint(ThermostatDevice.with(PresetsServer), {
+            id: "thermostat",
+            thermostat: {
+                controlSequenceOfOperation: Thermostat.ControlSequenceOfOperation.HeatingOnly,
+                systemMode: Thermostat.SystemMode.Heat,
+                numberOfPresets: 50,
+                presetTypes: [new Thermostat.PresetType({ presetScenario, numberOfPresets: 50, presetTypeFeatures })],
+                presets: [new Thermostat.Preset({ ...BUILT_IN_PRESET, presetHandle: Uint8Array.of(1) })],
+            },
+        }),
+    );
+    const started = await network.startController();
+    const nodeId = await started.controller.node.commission(bridge.manualCode);
     return { ...started, endpointId: toEndpointId(nodeId, number) };
 }
 
@@ -364,6 +416,12 @@ const attributeIdsOf = (bus: RecordingBus): unknown[] =>
         return [payload.attributeId];
     });
 
+async function presetNames(gateway: EndpointGateway, endpointId: EndpointId): Promise<unknown[]> {
+    const presets = await gateway.read(endpointId, THERMOSTAT, PRESETS);
+    assert.ok(Array.isArray(presets));
+    return presets.map((preset: { name: unknown }) => preset.name);
+}
+
 function issuePaths(error: unknown): unknown[] {
     assert.ok(error instanceof ValidationError);
     assert.equal(error.code, "VALIDATION_ERROR");
@@ -374,6 +432,13 @@ const expectNotFound = (endpointId: EndpointId) => (error: unknown) => {
     assert.ok(error instanceof EndpointNotFoundError);
     assert.equal(error.code, "NOT_FOUND_ERROR");
     assert.deepEqual(error.data, { endpointId });
+    return true;
+};
+
+const expectPresetsRejected = (endpointId: EndpointId, status: Status) => (error: unknown) => {
+    assert.ok(error instanceof InteractionRejectedError);
+    assert.equal(error.code, "INTEGRATION_ERROR");
+    assert.deepEqual(error.data, { endpointId, clusterId: THERMOSTAT, attributeId: PRESETS, status });
     return true;
 };
 
@@ -631,6 +696,70 @@ describe("MatterEndpointGateway", () => {
             return true;
         });
         assert.deepEqual(await controller.endpoint.read(endpointId, BINDING, BINDING_ATTRIBUTE), before);
+    });
+
+    test("write sets an attribute that the device takes only in an atomic write", async (t) => {
+        const { controller, endpointId } = await commissionThermostat(t);
+
+        await controller.endpoint.write(endpointId, THERMOSTAT, PRESETS, [BUILT_IN_PRESET, newPreset("Night")]);
+
+        assert.deepEqual(await presetNames(controller.endpoint, endpointId), ["Home", "Night"]);
+    });
+
+    test("write leaves a list as it was when the device refuses one of its entries in an atomic write of several messages", async (t) => {
+        const { controller, endpointId } = await commissionThermostat(t);
+        const presets = Array.from({ length: 30 }, (_, index) => newPreset(`${index} ${"x".repeat(50)}`));
+
+        const written = controller.endpoint.write(endpointId, THERMOSTAT, PRESETS, [
+            BUILT_IN_PRESET,
+            ...presets,
+            newPreset("Night", Thermostat.PresetScenario.Sleep),
+        ]);
+
+        await assert.rejects(written, expectPresetsRejected(endpointId, Status.ConstraintError));
+        assert.deepEqual(await presetNames(controller.endpoint, endpointId), ["Home"]);
+    });
+
+    test("write throws InteractionRejectedError with the status that the device refuses to commit an atomic write with", async (t) => {
+        const { controller, endpointId } = await commissionThermostat(t);
+
+        // Without the built-in preset, which @matter/node 0.18.1 misses at the commit, once it has the whole list.
+        const written = controller.endpoint.write(endpointId, THERMOSTAT, PRESETS, []);
+
+        await assert.rejects(written, expectPresetsRejected(endpointId, Status.ConstraintError));
+    });
+
+    test("write throws InteractionRejectedError for the second of two atomic writes at once, and sets the first", async (t) => {
+        const { controller, endpointId } = await commissionThermostat(t);
+
+        const first = controller.endpoint.write(endpointId, THERMOSTAT, PRESETS, [BUILT_IN_PRESET, newPreset("First")]);
+        const second = controller.endpoint.write(endpointId, THERMOSTAT, PRESETS, [BUILT_IN_PRESET]);
+
+        await assert.rejects(second, expectPresetsRejected(endpointId, Status.InvalidInState));
+        await first;
+        assert.deepEqual(await presetNames(controller.endpoint, endpointId), ["Home", "First"]);
+    });
+
+    test("write throws AttributeNotFoundError for an attribute of atomic writes that the device does not have", async (t) => {
+        const { controller, endpointId } = await commissionThermostat(t);
+
+        await assert.rejects(controller.endpoint.write(endpointId, THERMOSTAT, SCHEDULES, []), (error: unknown) => {
+            assert.ok(error instanceof AttributeNotFoundError);
+            assert.equal(error.code, "NOT_FOUND_ERROR");
+            assert.deepEqual(error.data, { endpointId, clusterId: THERMOSTAT, attributeId: SCHEDULES });
+            return true;
+        });
+    });
+
+    test("write throws EndpointUnreachableError as no-response for an atomic write that takes over 15 s in all", async (t) => {
+        // The device begins and commits it, and takes 8 s for each.
+        const { controller, endpointId } = await commissionThermostat(t, () => t.mock.timers.tick(8_000));
+        // @ts-expect-error -- Node 26.13 takes this name, which @types/node 26.6.11 does not declare.
+        t.mock.timers.enable({ apis: ["AbortSignal.timeout"] });
+
+        const written = controller.endpoint.write(endpointId, THERMOSTAT, PRESETS, [BUILT_IN_PRESET]);
+
+        await assert.rejects(written, expectUnreachable(endpointId, "no-response"));
     });
 
     const absentAttributes = [

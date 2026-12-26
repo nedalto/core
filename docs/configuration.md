@@ -89,7 +89,7 @@ Leave it out to use every interface.
 
 `SIGINT` and `SIGTERM` stop the hub: it stops its components, closes the log files and exits with code 0.
 Clients have 2 seconds to close their connections; one that does not answer, such as a phone that went to sleep, is disconnected.
-A second signal while it stops is ignored.
+A second signal while it stops is ignored; `Ctrl+\` ends at once a stop that hangs.
 A signal that arrives while the hub is still starting stops it as soon as it has started.
 While Node is still loading the hub, before it opens anything, a signal ends it at once instead.
 
