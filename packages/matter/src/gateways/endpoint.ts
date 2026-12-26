@@ -239,7 +239,8 @@ export class MatterEndpointGateway implements EndpointGateway {
         });
         const parent = endpoint.owner;
         return {
-            // The root of the node is not exposed, so what hangs from it has no parent to name.
+            // The root of the node is not exposed, so what hangs from it has no parent to name. @matter/node 0.18.1
+            // never reparents an endpoint, so one that a device moves without removing it keeps its old parent.
             parentId: parent === undefined || parent === peer ? null : endpointIdOf(nodeId, parent),
             deviceType: deviceTypeOf(peer, endpoint),
             clusters,

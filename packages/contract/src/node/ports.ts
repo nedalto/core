@@ -24,6 +24,7 @@ export interface NodeGateway {
     /**
      * Joins the device that the setup code names to the fabric, from its manual pairing code or its QR payload, and
      * returns the id of its node once the controller has read its structure, which `endpointsOf` then gives.
+     * If the device stops answering as it joins, it returns the id without the structure, which comes when it answers.
      * It stores nothing: persisting the node is up to the caller.
      *
      * Throws `ValidationError` for a setup code that cannot be read or a QR payload that names several devices.

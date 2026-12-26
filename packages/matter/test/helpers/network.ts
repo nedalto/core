@@ -8,10 +8,13 @@ import {
     Environment,
     Logger,
     LogLevel,
+    MemoryStorageDriver,
     MockCrypto,
+    MockNetwork,
     MockStorageService,
     Network,
     NetworkSimulator,
+    StorageDriverHandle,
     StorageService,
     VendorId,
 } from "@matter/main";
@@ -115,8 +118,8 @@ export class TestNetwork {
         });
     }
 
-    /** An environment on a new host of the network, with crypto and storage that run in memory. */
-    environment(): Environment {
+    /** An environment on a new host of the network, with crypto and `storage` that run in memory. */
+    environment(storage = MemoryStorageDriver.create()): Environment {
         const index = ++this.#hosts;
         const environment = new Environment(`test-${index}`);
         const crypto = MockCrypto(index);
@@ -125,7 +128,10 @@ export class TestNetwork {
         crypto.entropic = true;
         environment.set(Entropy, crypto);
         environment.set(Crypto, crypto);
-        environment.set(StorageService, new MockStorageService(environment));
+        // @matter/general 0.18.1: the storage service of production gives its driver in this handle, which does not
+        // pass on that the driver asks to write at once.
+        const openStorage = (): StorageDriverHandle => new StorageDriverHandle(storage, () => {});
+        environment.set(StorageService, new MockStorageService(environment, openStorage));
         environment.set(Network, this.#simulator.addHost(index));
         return environment;
     }
@@ -149,8 +155,10 @@ export class TestNetwork {
      * Commissions the device with a controller and stops it, and returns the id of the node and a controller that is
      * not started, on the same environment and so with the same storage.
      */
-    async commissionAndRestart(manualCode: string): Promise<{ nodeId: NodeId; restarted: TestController }> {
-        const environment = this.environment();
+    async commissionAndRestart(
+        manualCode: string,
+        environment: Environment = this.environment(),
+    ): Promise<{ nodeId: NodeId; restarted: TestController }> {
         const { controller } = await this.startController(environment);
         const nodeId = await controller.node.commission(manualCode);
         await controller.stop();
@@ -179,6 +187,16 @@ export class TestNetwork {
         const other = await this.peer(manualCode);
         const { manualPairingCode } = await other.openEnhancedCommissioningWindow();
         return manualPairingCode;
+    }
+
+    /** Cuts the device off the network, which tells nobody, and returns what connects it again. */
+    unplug(device: ServerNode): () => void {
+        const host = device.env.get(Network);
+        assert.ok(host instanceof MockNetwork);
+        this.#simulator.router.delete(host.router);
+        return () => {
+            this.#simulator.router.add(host.router);
+        };
     }
 
     /**
