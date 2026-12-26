@@ -90,7 +90,7 @@ export class MatterController implements Controller {
             controller: { adminFabricLabel: BASIC_INFORMATION.vendorName },
             // The attributes that the devices report wait in memory to be stored together: a hub that dies loses those
             // that wait, and storing each report at once would write several times more. @matter/general 0.18.1 would
-            // wait 20 minutes, as `StorageDriverHandle` does not pass on that SQLite asks for `Instant`.
+            // wait 20 minutes.
             network: { clientCacheFlushInterval: Minutes(1) },
         });
         // @matter/node 0.18.1: the peers are read from storage on first access and start connecting when the server

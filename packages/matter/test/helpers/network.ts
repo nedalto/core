@@ -129,7 +129,7 @@ export class TestNetwork {
         environment.set(Entropy, crypto);
         environment.set(Crypto, crypto);
         // @matter/general 0.18.1: the storage service of production gives its driver in this handle, which does not
-        // pass on that the driver asks to write at once.
+        // pass on that the driver in memory asks to write at once.
         const openStorage = (): StorageDriverHandle => new StorageDriverHandle(storage, () => {});
         environment.set(StorageService, new MockStorageService(environment, openStorage));
         environment.set(Network, this.#simulator.addHost(index));
