@@ -37,6 +37,7 @@ import { MatterEndpointGateway } from "../../src/gateways/endpoint.ts";
 import { RecordingBus } from "../helpers/bus.ts";
 import { defer } from "../helpers/cleanup.ts";
 import { putToSleep, TestNetwork, untilConnected } from "../helpers/network.ts";
+import { holdTime, passTime } from "../helpers/time.ts";
 
 const ON_OFF = 0x06;
 const ON_OFF_ATTRIBUTE = 0x0000;
@@ -97,7 +98,8 @@ const BRIDGED_DEVICE_BASIC_INFORMATION = 0x39;
 const REACHABLE = 0x0011;
 const UNIQUE_ID = 0x0012;
 
-// Short, so that a request to a sleeping device fails as asleep after a second.
+// Short, so that a request to an unplugged device fails before the SDK gives up on it, which takes 14 s on the
+// simulated network (@matter/protocol 0.18.1).
 const LIMIT = Seconds(1);
 // A request still unanswered 5 s after the limit fails as no-response.
 const NO_RESPONSE_AFTER = LIMIT + Seconds(5);
@@ -487,8 +489,10 @@ describe("MatterEndpointGateway", () => {
             const gateway = gatewayOver(t, peer);
             await putToSleep(peer);
             const endpointId = idOf(peer, 1);
+            const elapsed = holdTime(t);
 
-            await assert.rejects(call(gateway, endpointId), expectUnreachable(endpointId, "asleep"));
+            await assert.rejects(passTime(t, call(gateway, endpointId)), expectUnreachable(endpointId, "asleep"));
+            assert.equal(elapsed(), LIMIT);
         });
 
         test(`${name} throws EndpointUnreachableError as no-response 5 s after the limit for an unplugged device`, async (t) => {
@@ -500,10 +504,10 @@ describe("MatterEndpointGateway", () => {
             // The session is open, and stays so: the device does not close it.
             await gateway.read(endpointId, ON_OFF, ON_OFF_ATTRIBUTE);
             unplug(device);
-            const started = performance.now();
+            const elapsed = holdTime(t);
 
-            await assert.rejects(call(gateway, endpointId), expectUnreachable(endpointId, "no-response"));
-            assert.ok(performance.now() - started < NO_RESPONSE_AFTER + 1000);
+            await assert.rejects(passTime(t, call(gateway, endpointId)), expectUnreachable(endpointId, "no-response"));
+            assert.equal(elapsed(), NO_RESPONSE_AFTER);
         });
 
         test(`${name} throws EndpointUnreachableError as no-response 5 s after the limit for a restored node whose device is off`, async (t) => {
@@ -513,18 +517,18 @@ describe("MatterEndpointGateway", () => {
             const first = await network.controllerNode(environment);
             await first.start();
             await first.peers.commission({ pairingCode: manualCode });
-            await first.close();
             await device.close();
+            await first.close();
             const restored = await network.controllerNode(environment);
             await restored.start();
             const [peer] = restored.peers;
             assert.ok(peer !== undefined);
             const gateway = gatewayOver(t, peer);
             const endpointId = idOf(peer, 1);
-            const started = performance.now();
+            const elapsed = holdTime(t);
 
-            await assert.rejects(call(gateway, endpointId), expectUnreachable(endpointId, "no-response"));
-            assert.ok(performance.now() - started < NO_RESPONSE_AFTER + 1000);
+            await assert.rejects(passTime(t, call(gateway, endpointId)), expectUnreachable(endpointId, "no-response"));
+            assert.equal(elapsed(), NO_RESPONSE_AFTER);
         });
     }
 
@@ -754,12 +758,11 @@ describe("MatterEndpointGateway", () => {
     test("write throws EndpointUnreachableError as no-response for an atomic write that takes over 15 s in all", async (t) => {
         // The device begins and commits it, and takes 8 s for each.
         const { controller, endpointId } = await commissionThermostat(t, () => t.mock.timers.tick(8_000));
-        // @ts-expect-error -- Node 26.13 takes this name, which @types/node 26.6.11 does not declare.
-        t.mock.timers.enable({ apis: ["AbortSignal.timeout"] });
+        holdTime(t);
 
         const written = controller.endpoint.write(endpointId, THERMOSTAT, PRESETS, [BUILT_IN_PRESET]);
 
-        await assert.rejects(written, expectUnreachable(endpointId, "no-response"));
+        await assert.rejects(passTime(t, written), expectUnreachable(endpointId, "no-response"));
     });
 
     const absentAttributes = [
