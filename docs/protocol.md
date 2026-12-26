@@ -125,6 +125,11 @@ A read, a write or a command may take 15 s to fail, so a client shows at once th
 A list goes whole, so that the device applies or refuses it as one; only a list too large for one message goes entry by entry, and a refusal then leaves part of it written.
 An entry of a list that belongs to a fabric, such as an entry of `Binding`, leaves out its `fabricIndex`, which the device sets, or gives the one that a read returns; any other is invalid params.
 
+An attribute that a device takes only in an atomic write, such as the presets and the schedules of a thermostat, is written like any other: the hub begins and ends the atomic write, and a client does not begin one itself.
+A refusal then leaves the attribute as it was, however large the value.
+The device takes one of these writes at a time on each endpoint, so a client waits for the response of one before it sends the next.
+It refuses a second one with `data.status` 203 (`INVALID_IN_STATE`), as it refuses the removal of a preset or a schedule in use, so a client does not repeat the write by itself.
+
 A cluster that the hub does not know, such as one of a vendor, can only be read: a write or a command to it is invalid params.
 
 ## Connection
@@ -204,6 +209,7 @@ With `room:removed`, the client sets to `null` the `roomId` of the endpoints tha
 `connection` of a node says how the hub stands with it now, and `node:connection-changed` carries each new value:
 
 - `connected`: the hub has a session and a live subscription with the node, and its data is up to date.
+  A device that disappears without notice, such as one that is unplugged, stays so until its subscription expires, which may take minutes, and meanwhile a request to it fails as `no-response`.
 - `reconnecting`: the hub is trying to recover the connection; it also appears when the hub starts, before the first connection, and in the `node:added` of a node that has just been commissioned.
 - `waiting-for-discovery`: the node seems to be offline, with no address left to try, and the hub waits for the device to announce itself on the network; a device that sleeps (an ICD of type LIT) also gets here when it does not check in on time.
 - `disconnected`: the hub is not trying, which does not mean that the device is off: it is starting or stopping, or its Matter storage no longer has the node, which then stays so, with none of its endpoints in the snapshot, until `node.decommission` removes it.
