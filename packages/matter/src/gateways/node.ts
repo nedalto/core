@@ -137,12 +137,20 @@ export class MatterNodeGateway implements NodeGateway {
         // Random, so that no device gets the id of another, even after the Matter storage is lost: see
         // `docs/decisions/0001-identity-of-nodes-endpoints-and-rooms.md`.
         const matterId = SdkNodeId.randomOperationalNodeId(this.#controller.env.get(Crypto));
+        const nodeId = toNodeId(matterId);
         try {
             await this.#controller.peers.commission({ ...options, nodeId: matterId });
         } catch (error) {
-            throw classifyCommissioningError(error);
+            const peer = peerOf(this.#controller, nodeId);
+            if (peer === undefined) {
+                throw classifyCommissioningError(error);
+            }
+            // @matter/node 0.18.1: a peer with an address has joined, and only the first read of its structure failed,
+            // which leaves it without a subscription. Started again, it gets one, which reads the structure once the
+            // device answers.
+            this.#logger.warn("joined, but its structure could not be read yet", nodeId, error);
+            await peer.start();
         }
-        const nodeId = toNodeId(matterId);
         this.#logger.info("commissioned", nodeId);
         return nodeId;
     }

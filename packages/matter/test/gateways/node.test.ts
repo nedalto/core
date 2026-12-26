@@ -28,6 +28,7 @@ import { normalizeInteger } from "../../src/normalize.ts";
 import { RecordingBus } from "../helpers/bus.ts";
 import { QuietLogger } from "../helpers/logger.ts";
 import { type TestDevice, TestNetwork, untilConnected } from "../helpers/network.ts";
+import { holdTime, passTime } from "../helpers/time.ts";
 
 const UNKNOWN = toNodeId(0xdeadn);
 
@@ -159,6 +160,46 @@ describe("MatterNodeGateway", () => {
         const otherId = await renewed.node.commission(otherCode);
 
         assert.notEqual(otherId, nodeId);
+    });
+
+    test("commission keeps a device that stops answering as it joins, whose endpoints come once it answers", async (t) => {
+        const network = new TestNetwork(t);
+        const { qrCode, device } = await network.startDevice();
+        const server = await network.controllerNode();
+        const bus = new RecordingBus();
+        const warnings: unknown[][] = [];
+        function warn(...values: unknown[]): void {
+            warnings.push(values);
+        }
+        const gateway = new MatterNodeGateway(Object.assign(new QuietLogger(), { warn }), bus, server);
+        t.after(() => gateway.close());
+        await server.start();
+        const joined = new Promise<() => void>((resolve) => {
+            server.peers.added.on((peer) => {
+                // @matter/node 0.18.1: emitted between the end of the commissioning and the first read.
+                peer.lifecycle.commissioned.once(() => {
+                    holdTime(t);
+                    resolve(network.unplug(device));
+                });
+            });
+        });
+
+        const commissioning = gateway.commission(qrCode);
+        const plugIn = await joined;
+        const nodeId = await passTime(t, commissioning);
+
+        assert.deepEqual(gateway.list(), [nodeId]);
+        assert.equal(gateway.endpointsOf(nodeId), null);
+        assert.deepEqual(
+            warnings.map(([, id]) => id),
+            [nodeId],
+        );
+
+        const connected = bus.next("$node:connection-changed", ({ connection }) => connection === "connected");
+        plugIn();
+        await passTime(t, connected);
+
+        assert.equal(gateway.endpointsOf(nodeId)?.length, 1);
     });
 
     test("commission joins the device of a QR payload", async (t) => {

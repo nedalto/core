@@ -35,10 +35,10 @@ At `start()`, before it subscribes to the notices, it compares the endpoints of 
 ## Consequences
 
 An endpoint is its node and its number: a bridge that reuses a number at once, which the Matter specification forbids, gives the new device the id, name and room of the old one.
-@matter/node 0.18.1 never reparents an endpoint, so one that a device moves without removing it keeps its old `parentId`.
 
-What a device changed while the hub was down reaches the controller when the node connects again, usually after `start()`: it then comes as notices like any other, and a failure to store it is logged and does not fail the start.
-`DeviceSync` starts before anything that commissions: otherwise the pass at `start()` would store a node whose commissioning is under way, which would then fail.
+When the hub dies, the Matter storage can lack the last minute of what the devices reported, and some seconds more after a power cut.
+The next `start()` deletes an endpoint that a bridge gained in that time, which comes back when the node connects, without its name and room.
+What a device changed while the hub was down reaches the controller when the node connects again, usually after `start()`: it then comes as notices like any other.
 
 A device that leaves the fabric while the hub is not connected to it stays in the hub until a client removes it with `force`: @matter/node 0.18.1 learns it from the Leave event that the device sends.
 
