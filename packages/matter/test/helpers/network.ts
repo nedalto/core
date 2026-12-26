@@ -108,8 +108,8 @@ export class TestNetwork {
 
     constructor(context: TestContext) {
         this.#context = context;
-        // Registered first, so it runs after the devices are closed: a device closed while a controller
-        // still holds a session with it takes about 5 seconds.
+        // Registered first, so it runs after the devices are closed. @matter/node 0.18.1: a device that closes after
+        // its controller waits up to 5 s for what it was still sending to it.
         defer(context, async () => {
             await Promise.all([
                 ...this.#controllers.map((controller) => controller.stop()),
@@ -152,16 +152,18 @@ export class TestNetwork {
     }
 
     /**
-     * Commissions the device with a controller and stops it, and returns the id of the node and a controller that is
-     * not started, on the same environment and so with the same storage.
+     * Commissions the device with a controller, stops it once the node is connected, and returns the id of the node and
+     * a controller that is not started, on the same environment and so with the same storage.
      */
     async commissionAndRestart(
         manualCode: string,
         environment: Environment = this.environment(),
     ): Promise<{ nodeId: NodeId; restarted: TestController }> {
-        const { controller } = await this.startController(environment);
-        const nodeId = await controller.node.commission(manualCode);
-        await controller.stop();
+        const started = await this.startController(environment);
+        const nodeId = await started.controller.node.commission(manualCode);
+        // @matter/node 0.18.1: until then the device still has something to send, and would take up to 5 s to close.
+        await untilConnected(started, nodeId);
+        await started.controller.stop();
         return { nodeId, restarted: this.controller(environment) };
     }
 
