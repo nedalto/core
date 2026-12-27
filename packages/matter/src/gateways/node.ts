@@ -3,6 +3,7 @@ import { Bytes, Crypto, ObserverGroup } from "@matter/main";
 import { BasicInformationClient } from "@matter/main/behaviors/basic-information";
 import { BridgedDeviceBasicInformationClient } from "@matter/main/behaviors/bridged-device-basic-information";
 import {
+    ClientCacheBuffer,
     type ClientNode,
     type CommissioningClient,
     type Endpoint,
@@ -228,6 +229,10 @@ export class MatterNodeGateway implements NodeGateway {
                 return;
             }
             if (change === EndpointLifecycle.Change.PartsReady || change === EndpointLifecycle.Change.Destroyed) {
+                // @matter/node 0.18.1: what the devices report waits in this buffer to be stored. A change of the
+                // endpoints does not wait, so that the Matter storage stays in step with the database of the hub: see
+                // `docs/decisions/0008-hub-database-in-step-with-the-controller.md`.
+                this.#controller.env.get(ClientCacheBuffer).initiateFlush();
                 this.#report(peer, (nodeId) => {
                     this.#bus.emit("$node:endpoints-changed", { nodeId });
                 });

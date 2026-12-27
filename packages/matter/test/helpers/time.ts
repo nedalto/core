@@ -14,8 +14,9 @@ export function holdTime(context: TestContext): () => number {
     const { clearTimeout } = globalThis;
     context.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
     const { clearTimeout: clearHeld } = globalThis;
-    // Node 26.15.1: the mock does not stop what was scheduled before it, which would keep the process waiting.
-    globalThis.clearTimeout = (timer) => {
+    // Node 26.15.1: the mock does not stop what was scheduled before it, which would keep the process waiting. Either
+    // function stops a timer of the other.
+    globalThis.clearTimeout = globalThis.clearInterval = (timer) => {
         clearTimeout(timer);
         clearHeld(timer);
     };

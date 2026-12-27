@@ -10,7 +10,7 @@ The two part ways:
 
 - A device changes its endpoints by itself: a bridge gains and loses the devices behind it, also while the hub is down, and an update of its firmware can give an endpoint another shape.
 - The controller deletes a node by itself when the device leaves the fabric of the hub.
-- After a failure, one can have a node that the other lacks: the hub died after writing only one of the two, or one was restored from an older backup than the other.
+- After a failure, one can have a node or an endpoint that the other lacks: the hub died after writing only one of the two, or one was restored from an older backup than the other.
 
 ## Decision
 
@@ -26,18 +26,20 @@ At `start()`, it compares the endpoints of every stored node, and settles the no
 - It warns of a stored node that the controller does not have, which stays until a client removes it: no other device takes its id ([0001](0001-identity-of-nodes-endpoints-and-rooms.md)).
 - It stores a node that only the controller has, and warns of it.
 
+The Matter storage takes a change of the endpoints at once, as the database does: a hub that died with a new endpoint only in the database would delete it at its next `start()`, with its name and room.
+The rest of what the devices report waits up to a minute, to be stored together.
+
 ## Alternatives
 
 - **The Matter storage as the record**, with the database holding only names and rooms: there would be nothing to keep in step, but every endpoint that comes and goes would depend on a report of the SDK that nothing repeats, where a comparison repairs the one that was lost.
 - **Not starting when the controller has none of the stored nodes**: it would point out a storage restored in part, but if the Matter storage was lost without a backup, only deleting the database would start the hub again.
 - **Deleting the stored nodes that the controller does not have**: restoring the right Matter storage would bring the devices back without their names and rooms.
+- **Keeping the stored endpoints that the controller does not have**: a client that subscribed would not get them, as only the controller knows their shape, and no event would bring them later, as the database would already have them.
 
 ## Consequences
 
-An endpoint is its node and its number: a bridge that reuses a number at once, which the Matter specification forbids, gives the new device the id, name and room of the old one.
+An endpoint is its node and its number: a bridge that reuses a number, which the Matter specification forbids, gives the new device the id of the old one, and its name and room too unless the hub saw the old one go.
 
-When the hub dies or loses power, the Matter storage can lack the last minute of what the devices reported.
-The next `start()` deletes an endpoint that a bridge gained in that time, which comes back when the node connects, without its name and room.
 What a device changed while the hub was down reaches the controller when the node connects again, usually after `start()`: it then comes as notices like any other.
 
 A device that leaves the fabric while the hub is not connected to it stays in the hub until a client removes it with `force`: @matter/node 0.18.1 learns it from the Leave event that the device sends.
