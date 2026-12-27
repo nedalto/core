@@ -2,7 +2,7 @@ import "../../src/sdk-config.ts";
 import assert from "node:assert/strict";
 import { describe, type TestContext, test } from "node:test";
 
-import { ObserverGroup, Seconds, VendorId } from "@matter/main";
+import { MemoryStorageDriver, ObserverGroup, VendorId } from "@matter/main";
 import {
     BridgedDeviceBasicInformationBehavior,
     BridgedDeviceBasicInformationServer,
@@ -12,7 +12,7 @@ import { OnOffLightDevice } from "@matter/main/devices/on-off-light";
 import { OnOffPlugInUnitDevice } from "@matter/main/devices/on-off-plug-in-unit";
 import { BridgedNodeEndpoint } from "@matter/main/endpoints/bridged-node";
 import { Endpoint, EndpointLifecycle, NodeConnectionState, type ServerNode } from "@matter/main/node";
-import { FabricManager, PeerTimingParameters } from "@matter/main/protocol";
+import { FabricManager } from "@matter/main/protocol";
 import { CommissioningFlowType, NodeId as SdkNodeId, QrPairingCodeCodec } from "@matter/main/types";
 
 import { ValidationError } from "@nedalto/contract/common/errors.ts";
@@ -413,13 +413,6 @@ describe("MatterNodeGateway", () => {
     });
 
     test("decommission throws NodeUnreachableError and keeps the node when the device does not answer", async (t) => {
-        // @matter/protocol 0.18.1: the controller copies this when it is created, and gives up on a device that does
-        // not answer after it, 90 seconds by default; the error is the same with a shorter wait.
-        const timeout = PeerTimingParameters.defaults.defaultConnectionTimeout;
-        PeerTimingParameters.defaults.defaultConnectionTimeout = Seconds(3);
-        t.after(() => {
-            PeerTimingParameters.defaults.defaultConnectionTimeout = timeout;
-        });
         const network = new TestNetwork(t);
         const { manualCode, device } = await network.startDevice();
         const started = await network.startController();
@@ -427,8 +420,10 @@ describe("MatterNodeGateway", () => {
         const nodeId = await controller.node.commission(manualCode);
         await untilConnected(started, nodeId);
         await device.close();
+        // @matter/protocol 0.18.1: the controller gives up after 90 s on a device that does not answer.
+        holdTime(t);
 
-        await assert.rejects(controller.node.decommission(nodeId), (error: unknown) => {
+        await assert.rejects(passTime(t, controller.node.decommission(nodeId)), (error: unknown) => {
             assert.ok(error instanceof NodeUnreachableError);
             assert.equal(error.code, "UNREACHABLE_ERROR");
             assert.deepEqual(error.data, { nodeId, reason: "no-response" });
@@ -609,7 +604,11 @@ describe("MatterNodeGateway", () => {
         const firstBus = new RecordingBus();
         const firstGateway = new MatterNodeGateway(new QuietLogger(), firstBus, first);
         await first.start();
-        const nodeId = await firstGateway.commission(manualCode);
+        const [nodeId] = await Promise.all([
+            firstGateway.commission(manualCode),
+            // @matter/node 0.18.1: until then the device still has something to send, and takes up to 5 s to close.
+            firstBus.next("$node:connection-changed", ({ connection }) => connection === "connected"),
+        ]);
         const endpoints = firstGateway.endpointsOf(nodeId) ?? [];
         const discoveredBefore = discovered(first).length;
         firstGateway.close();
@@ -691,6 +690,26 @@ describe("MatterNodeGateway", () => {
         await light.delete();
 
         assert.deepEqual(await listed, endpoints);
+    });
+
+    test("stores a change of the endpoints within a second of reporting it", async (t) => {
+        const network = new TestNetwork(t);
+        const bridge = await network.startBridge();
+        const storage = MemoryStorageDriver.create();
+        const started = await network.startController(network.environment(storage));
+        const nodeId = await started.controller.node.commission(bridge.manualCode);
+        await untilConnected(started, nodeId);
+        holdTime(t);
+        async function storedAfter(change: () => Promise<unknown>): Promise<number[]> {
+            const reported = started.bus.next("$node:endpoints-changed");
+            await passTime(t, Promise.all([change(), reported]));
+            await passTime(t, new Promise((resolve) => setTimeout(resolve, 1_000)));
+            const { peers } = await network.controllerNode(network.environment(storage.clone()));
+            return [...peers].flatMap((peer) => [...peer.endpoints].map(({ number }) => number));
+        }
+
+        assert.deepEqual(await storedAfter(() => bridge.addLight("light-3", 51)), [0, 1, 2, 3, 51]);
+        assert.deepEqual(await storedAfter(() => bridge.device.endpoints.for(51).delete()), [0, 1, 2, 3]);
     });
 
     test("endpointsOf names the outlets of a bridged strip after the strip", async (t) => {
