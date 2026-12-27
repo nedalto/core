@@ -99,7 +99,7 @@ const REACHABLE = 0x0011;
 const UNIQUE_ID = 0x0012;
 
 // Short, so that a request to an unplugged device fails before the SDK gives up on it, which takes 14 s on the
-// simulated network (@matter/protocol 0.18.1).
+// simulated network (@matter/protocol 0.18.2).
 const LIMIT = Seconds(1);
 // A request still unanswered 5 s after the limit fails as no-response.
 const NO_RESPONSE_AFTER = LIMIT + Seconds(5);
@@ -288,7 +288,7 @@ function unplug(device: ServerNode): void {
 }
 
 // A device on `environment` with an endpoint 1 of `type`, which lists `deviceTypes` if given, closed when the test
-// ends. @matter/node 0.18.1 keeps the state of a node in the storage of its environment, so a second one there is the
+// ends. @matter/node 0.18.2 keeps the state of a node in the storage of its environment, so a second one there is the
 // first started again with another firmware.
 async function startOn(
     t: TestContext,
@@ -335,7 +335,7 @@ async function deviceTypeOnRestart(t: TestContext, deviceTypes?: readonly number
         });
     });
     await plug.close();
-    // In @matter/main 0.18.1 a light has the same clusters as a plug, so only its list of device types changes.
+    // In @matter/main 0.18.2 a light has the same clusters as a plug, so only its list of device types changes.
     await startOn(t, environment, OnOffLightDevice, deviceTypes);
     return reported;
 }
@@ -369,7 +369,7 @@ async function nameEndpointBeforeItsData(t: TestContext) {
 async function startLightWithoutReachable(t: TestContext) {
     const network = new TestNetwork(t);
     const bridge = await network.startBridge();
-    // @matter/node 0.18.1: unlike its server, the behavior gives an optional Reachable no value, and a device lists
+    // @matter/node 0.18.2: unlike its server, the behavior gives an optional Reachable no value, and a device lists
     // only the attributes with one.
     const bridged = BridgedDeviceBasicInformationBehavior.alter({ attributes: { reachable: { optional: true } } });
     const light = await bridge.add(
@@ -387,7 +387,7 @@ async function startLightWithEmptyList(t: TestContext) {
     const network = new TestNetwork(t);
     const bridge = await network.startBridge();
     const light = await bridge.addLight("empty");
-    // @matter/node 0.18.1 works the list out from the attributes of the server, so the device overwrites it.
+    // @matter/node 0.18.2 works the list out from the attributes of the server, so the device overwrites it.
     await light.act((agent) => {
         Object.assign(agent.get(OnOffServer).state, { attributeList: [] });
     });
@@ -402,7 +402,7 @@ function serviceOf(endpoint: Endpoint): ChangeNotificationService {
     return root.env.get(ChangeNotificationService);
 }
 
-// Reports a change of `endpoint` as @matter/node 0.18.1 would.
+// Reports a change of `endpoint` as @matter/node 0.18.2 would.
 function reportChange(endpoint: Endpoint, behaviorId: string, properties?: string[]): void {
     const behavior = endpoint.behaviors.supported[behaviorId];
     assert.ok(behavior !== undefined);
@@ -727,7 +727,7 @@ describe("MatterEndpointGateway", () => {
     test("write throws InteractionRejectedError with the status that the device refuses to commit an atomic write with", async (t) => {
         const { controller, endpointId } = await commissionThermostat(t);
 
-        // Without the built-in preset, which @matter/node 0.18.1 misses at the commit, once it has the whole list.
+        // Without the built-in preset, which @matter/node 0.18.2 misses at the commit, once it has the whole list.
         const written = controller.endpoint.write(endpointId, THERMOSTAT, PRESETS, []);
 
         await assert.rejects(written, expectPresetsRejected(endpointId, Status.ConstraintError));
@@ -1016,7 +1016,7 @@ describe("MatterEndpointGateway", () => {
     test("describe leaves out an attribute that the device does not list", async (t) => {
         const { peer, number } = await startLightWithoutReachable(t);
         const gateway = gatewayOver(t, peer);
-        // @matter/node 0.18.1 gives the attribute a value all the same.
+        // @matter/node 0.18.2 gives the attribute a value all the same.
         assert.equal(peer.endpoints.for(number).stateOf(BridgedDeviceBasicInformationBehavior).reachable, false);
 
         const { clusters } = gateway.describe(idOf(peer, number));
@@ -1154,7 +1154,7 @@ describe("MatterEndpointGateway", () => {
         gatewayOver(t, peer, bus);
         const light = peer.endpoints.for(1);
         let reported = false;
-        // @matter/node 0.18.1: when the node starts to be destroyed, it is gone and its endpoints are still exposed.
+        // @matter/node 0.18.2: when the node starts to be destroyed, it is gone and its endpoints are still exposed.
         peer.lifecycle.changed.on(() => {
             if (!reported && peer.lifecycle.isGone && !light.lifecycle.isGone) {
                 reported = true;

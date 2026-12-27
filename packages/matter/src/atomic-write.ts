@@ -15,7 +15,7 @@ export interface CommandOutcome {
 // write without an answer fails, so that one left open does not have the device refuse the next.
 const TIMEOUT = 10_000;
 
-// The Thermostat is the only cluster with atomic writes in @matter/types 0.18.1, and has the type of the response.
+// The Thermostat is the only cluster with atomic writes in @matter/types 0.18.2, and has the type of the response.
 const isAtomicResponse = (response: unknown): response is Thermostat.AtomicResponse =>
     typeof response === "object" && response !== null && "statusCode" in response && "attributeStatus" in response;
 

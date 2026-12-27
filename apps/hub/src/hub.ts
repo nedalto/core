@@ -52,7 +52,7 @@ class Hub implements Lifecycle {
         const { storagePath, logPath, authToken } = this.#environment;
         const { server: serverConfig, logger: loggerConfig, matter: matterConfig } = this.#config;
 
-        // Only its user can open it: the Matter storage keeps the fabric's private keys (@matter/protocol 0.18.1).
+        // Only its user can open it: the Matter storage keeps the fabric's private keys (@matter/protocol 0.18.2).
         await mkdir(storagePath, { recursive: true, mode: 0o700 });
 
         // rotating-file-stream 4.0.0 creates the missing directories of the file it opens.

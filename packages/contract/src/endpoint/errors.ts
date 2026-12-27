@@ -21,7 +21,7 @@ export class EndpointNotFoundError extends NotFoundError {
     }
 }
 
-// Matter writes ids in hexadecimal; this is how @matter/types 0.18.1 writes them in its log.
+// Matter writes ids in hexadecimal; this is how @matter/types 0.18.2 writes them in its log.
 const hex = (id: number): string => `0x${id.toString(16)}`;
 
 /** The endpoint does not have the attribute. */

@@ -29,5 +29,5 @@ A signal during the start waits for it to finish and then stops; a second signal
 ## Consequences
 
 A failed start may leave resources open until the process exits, and `process.exit` hides a handle that a component forgot to close; tests, which do not exit, are where either would show.
-Nothing bounds a stop as a whole: the transport gives a client 2 s to answer the close of its connection, and the rest takes milliseconds, also with a device that does not answer (@matter/node 0.18.1, on its simulated network).
+Nothing bounds a stop as a whole: the transport gives a client 2 s to answer the close of its connection, and the rest takes milliseconds, also with a device that does not answer (@matter/node 0.18.2, on its simulated network).
 Revisit if a component has to restart inside a running hub, or if a supervisor kills the hub on its way down.

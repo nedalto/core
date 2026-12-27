@@ -70,7 +70,7 @@ describe("writeRequest", () => {
 
     test("throws ValidationError for an object with a key that starts with $ and is not a tag", () => {
         const [issue] = issuesOf(() => writeRequest(ENDPOINT, OnOff, ON_TIME, { $number: "30" }, ON_PEER));
-        // Not the type check of @matter/types 0.18.1, which would also reject it, with another message.
+        // Not the type check of @matter/types 0.18.2, which would also reject it, with another message.
         assert.equal(issue?.path, "value");
         assert.match(issue.message, /not a valid tag/);
     });
@@ -83,7 +83,7 @@ describe("writeRequest", () => {
     });
 
     test("throws ValidationError for a text that fits its attribute in characters and not in bytes", () => {
-        // 17 characters in 34 bytes of UTF-8, for a NodeLabel of at most 32 in @matter/model 0.18.1.
+        // 17 characters in 34 bytes of UTF-8, for a NodeLabel of at most 32 in @matter/model 0.18.2.
         const nodeLabel = attributeOf(BasicInformation, 0x0005);
         const issues = issuesOf(() => writeRequest(ENDPOINT, BasicInformation, nodeLabel, "é".repeat(17), ON_PEER));
         assert.deepEqual(
@@ -131,7 +131,7 @@ describe("writeRequest", () => {
     });
 
     test("throws ValidationError naming a field of a bitmap that the request would change", () => {
-        // @matter/main 0.18.1: of the bitmaps that a client writes in the standard clusters, only this one has fields
+        // @matter/main 0.18.2: of the bitmaps that a client writes in the standard clusters, only this one has fields
         // wider than one bit. 5 does not fit the two bits of the cooling stage and would reach the device as 1, with a
         // heating stage that was not given.
         const configuration = attributeOf(Thermostat, 0x0009);
@@ -189,7 +189,7 @@ describe("invokeRequest", () => {
         { title: "args for a command that takes none", cluster: OnOff, command: 0x01, args: { extra: 1 } },
         { title: "a mandatory field that is missing", cluster: Groups, command: 0x02, args: {} },
         {
-            // 129 characters in 258 bytes of UTF-8, for a message text of at most 256 in @matter/model 0.18.1.
+            // 129 characters in 258 bytes of UTF-8, for a message text of at most 256 in @matter/model 0.18.2.
             title: "a text that fits its field in characters and not in bytes",
             cluster: Messages,
             command: 0x00,
@@ -281,7 +281,7 @@ describe("invokeRequest", () => {
     });
 
     test("keeps numbers with decimals or beyond the safe range in fields with decimals", () => {
-        // @matter/main 0.18.1: the sizes of the branding of LaunchUrl are the only fields with decimals that the
+        // @matter/main 0.18.2: the sizes of the branding of LaunchUrl are the only fields with decimals that the
         // standard clusters take.
         const args = {
             contentUrl: "https://example.com",

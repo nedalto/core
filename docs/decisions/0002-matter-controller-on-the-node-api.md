@@ -28,5 +28,5 @@ The SDK stays inside `packages/matter`:
 
 ## Consequences
 
-The hub commissions devices without a valid certificate: @matter/main 0.18.1 accepts what device attestation finds against a device, with a warning in the Matter log, unless the controller says otherwise, a default that the SDK means to drop in its next breaking version.
+The hub commissions devices without a valid certificate: @matter/main 0.18.2 accepts what device attestation finds against a device, with a warning in the Matter log, unless the controller says otherwise, a default that the SDK means to drop in its next breaking version.
 Deciding what to do with such a device is left for later.

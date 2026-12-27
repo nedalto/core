@@ -38,7 +38,7 @@ describe("MatterController", () => {
         const { nodeId, restarted } = await network.commissionAndRestart(manualCode, network.environment(storage));
         holdTime(t);
         await passTime(t, restarted.controller.start());
-        // @matter/node 0.18.1: what waits is stored as soon as a subscription starts too.
+        // @matter/node 0.18.2: what waits is stored as soon as a subscription starts too.
         await passTime(t, untilConnected(restarted, nodeId));
         const reported = restarted.bus.next("$endpoint:attribute-changed");
         const turnedOn = device.endpoints.for(1).act((agent) => {

@@ -33,7 +33,7 @@ export const readRequest = (endpoint: number, clusterId: number, attributeId: nu
             },
         ],
     }),
-    // @matter/node 0.18.1: `ClientNodeInteraction.read` documents this as the way to always receive the values;
+    // @matter/node 0.18.2: `ClientNodeInteraction.read` documents this as the way to always receive the values;
     // otherwise it adds the versions it has cached and the device leaves out the clusters that did not change.
     // `injectVersionFilters` only adds them to the clusters that `ReadScope` finds relevant, which excludes a path
     // that names one attribute, as this one does.
@@ -46,7 +46,7 @@ const carriedOf = (schema: TlvSchema<unknown>, value: unknown): unknown => schem
 const invalid = (path: "value" | "args", message: string, cause?: unknown): ValidationError =>
     new ValidationError("Invalid input", { cause, issues: [{ path, message }] });
 
-// Rejects a number in an integer field that @matter/types 0.18.1 would send changed: with decimals, which it drops,
+// Rejects a number in an integer field that @matter/types 0.18.2 would send changed: with decimals, which it drops,
 // or outside the safe range, which JSON has already rounded.
 function assertIntegerFields(streams: readonly (TlvStream | undefined)[], path: "value" | "args"): void {
     for (const { typeLength, value } of streams.flatMap((stream) => stream ?? [])) {
@@ -54,7 +54,7 @@ function assertIntegerFields(streams: readonly (TlvStream | undefined)[], path: 
         if (!integer || typeof value !== "number") {
             continue;
         }
-        // @matter/types 0.18.1: the schema of an integer accepts a number with decimals, which the request keeps as
+        // @matter/types 0.18.2: the schema of an integer accepts a number with decimals, which the request keeps as
         // given until it is written, without the decimals (https://github.com/matter-js/matter.js/issues/5036).
         if (!Number.isInteger(value)) {
             throw invalid(path, `${path} holds ${value} for an integer field`);
@@ -71,7 +71,7 @@ const isInteger = (value: number | bigint): boolean => typeof value === "bigint"
 // Where `carried` misses or changes what `given` holds. An integer must arrive as it is, and a number with decimals
 // keeps the precision of its field.
 function lostIn(given: unknown, carried: unknown, at: string): string | undefined {
-    // @matter/types 0.18.1: a byte string comes back from `encodeTlv` and `decodeTlv` as the same `Uint8Array`, which
+    // @matter/types 0.18.2: a byte string comes back from `encodeTlv` and `decodeTlv` as the same `Uint8Array`, which
     // the comparison would otherwise walk byte by byte, up to 65 536 of them in a field with no maximum.
     if (given === carried) {
         return undefined;
@@ -110,7 +110,7 @@ function lostIn(given: unknown, carried: unknown, at: string): string | undefine
     return given === carried ? undefined : at;
 }
 
-// @matter/types 0.18.1: a struct passes its check with fields it does not have and leaves them out of the request, and
+// @matter/types 0.18.2: a struct passes its check with fields it does not have and leaves them out of the request, and
 // a bitmap has no check of its own: it takes from an object only its flags, so a number goes as no flag at all, and the
 // number of a field wider than one bit as it is, into the bits of the next fields (`validate` in `TlvObject.js`,
 // `encodeInternal` in `BitmapSchema.js`).
@@ -121,7 +121,7 @@ function assertCarried(given: unknown, carried: unknown, path: "value" | "args")
     }
 }
 
-// The device sets the fabric index of each entry itself (ADR 0003). @matter/types 0.18.1: the schema of the entry
+// The device sets the fabric index of each entry itself (ADR 0003). @matter/types 0.18.2: the schema of the entry
 // requires it and the request leaves it out (`forWriteInteraction` in `TlvObject.js`); `FabricIndex.OMIT_FABRIC` passes
 // the check and is never sent (`FabricIndex.js`).
 function withFabricIndex(value: unknown, fabricIndexOnPeer: FabricIndex | undefined): unknown {
@@ -164,12 +164,12 @@ export function writeRequest(
     let carried: unknown;
     try {
         const schema = TlvOfModel(attribute);
-        // @matter/protocol 0.18.1: `Write()` does not check a value against the type of the attribute, so
+        // @matter/protocol 0.18.2: `Write()` does not check a value against the type of the attribute, so
         // that a string for a number only fails once the request is sent, and then not as a validation error.
         schema.validate(sdkValue);
         carried = carriedOf(schema, sdkValue);
         request = Write(
-            // @matter/protocol 0.18.1: by default a list goes as its replacement and then entry by entry, which the
+            // @matter/protocol 0.18.2: by default a list goes as its replacement and then entry by entry, which the
             // device applies one by one, so an entry it refuses leaves the others written; whole, it applies or refuses
             // the list as one, and only one too large for a message is still split (`InteractionMessenger.js`).
             { chunkLists: false },

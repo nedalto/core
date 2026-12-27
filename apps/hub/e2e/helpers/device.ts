@@ -61,7 +61,7 @@ async function startNode(
 ): Promise<ServerNode> {
     const directory = await scratchDirectory(context, `nedalto-e2e-${id}-`);
 
-    // @matter/nodejs 0.18.1: the filesystem reads `storage.path` each time it opens a file.
+    // @matter/nodejs 0.18.2: the filesystem reads `storage.path` each time it opens a file.
     const environment = Environment.default;
     environment.vars.set("storage.path", directory);
 

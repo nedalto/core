@@ -32,7 +32,7 @@ const QR_PREFIX = "MT:";
 interface ObservedPeer {
     readonly observers: ObserverGroup;
 
-    // Kept because @matter/node 0.18.1 no longer gives the address of a peer it deletes.
+    // Kept because @matter/node 0.18.2 no longer gives the address of a peer it deletes.
     nodeId: NodeId | undefined;
 }
 
@@ -83,8 +83,8 @@ function labelOf(peer: ClientNode, endpoint: Endpoint): string {
 // The name that the hub gives the endpoint, until a client renames it: its label, cut to the bytes of UTF-8 that a name
 // holds and without the white space that the cut can leave at its end.
 // A label holds no more (Matter Core 1.6.1 §7.19.2.40 counts a character string in octets of UTF-8, and NodeLabel holds
-// at most 32 in @matter/model 0.18.1), but a device can report a longer one: @matter/types 0.18.1 checks the length of
-// a string it decodes only when it cuts it at a U+001F (`TlvString.js`), and @matter/node 0.18.1 keeps what a peer
+// at most 32 in @matter/model 0.18.2), but a device can report a longer one: @matter/types 0.18.2 checks the length of
+// a string it decodes only when it cuts it at a U+001F (`TlvString.js`), and @matter/node 0.18.2 keeps what a peer
 // reports without checking it (`DatasourceCache.js`).
 const defaultName = (peer: ClientNode, endpoint: Endpoint): string =>
     Bytes.truncateUtf8(labelOf(peer, endpoint), NAME_MAX_BYTES).trimEnd();
@@ -101,7 +101,7 @@ export class MatterNodeGateway implements NodeGateway {
         this.#logger = logger;
         this.#bus = bus;
         this.#controller = controller;
-        // @matter/node 0.18.1: the peers restored from storage join the collection as it is created, before it can be
+        // @matter/node 0.18.2: the peers restored from storage join the collection as it is created, before it can be
         // observed. It also holds the devices discovered and not commissioned, which have no address.
         for (const peer of controller.peers) {
             this.#observePeer(peer);
@@ -111,7 +111,7 @@ export class MatterNodeGateway implements NodeGateway {
         this.#collectionObservers.on(controller.peers.added, (peer) => {
             this.#observePeer(peer);
         });
-        // @matter/node 0.18.1: a peer leaves this set when it is destroyed, also while the controller closes, which is
+        // @matter/node 0.18.2: a peer leaves this set when it is destroyed, also while the controller closes, which is
         // why `close()` comes first.
         this.#collectionObservers.on(controller.peers.deleted, (peer) => {
             const nodeId = this.#nodeIdOf(peer);
@@ -146,7 +146,7 @@ export class MatterNodeGateway implements NodeGateway {
             if (peer === undefined) {
                 throw classifyCommissioningError(error);
             }
-            // @matter/node 0.18.1: a peer with an address has joined, and only the first read of its structure failed,
+            // @matter/node 0.18.2: a peer with an address has joined, and only the first read of its structure failed,
             // which leaves it without a subscription. Started again, it gets one, which reads the structure once the
             // device answers.
             this.#logger.warn("joined, but its structure could not be read yet", nodeId, error);
@@ -160,7 +160,7 @@ export class MatterNodeGateway implements NodeGateway {
         const peer = this.#peer(nodeId);
         try {
             // `delete()` forgets the node without contacting the device; `decommission()` removes our fabric from it.
-            // @matter/node 0.18.1: both delete the peer, and with it report it deleted, before they return.
+            // @matter/node 0.18.2: both delete the peer, and with it report it deleted, before they return.
             await (force ? peer.delete() : peer.decommission());
         } catch (error) {
             throw classifyDecommissioningError(nodeId, error);
@@ -169,7 +169,7 @@ export class MatterNodeGateway implements NodeGateway {
     }
 
     list(): readonly NodeId[] {
-        // The address that `peerOf` reads too, so that every node listed resolves. @matter/node 0.18.1 sets it when it
+        // The address that `peerOf` reads too, so that every node listed resolves. @matter/node 0.18.2 sets it when it
         // commissions a device (`CommissioningClient`): one that was discovered and never commissioned has none.
         return [...this.#controller.peers].flatMap((peer) => nodeIdOf(peer) ?? []);
     }
@@ -181,7 +181,7 @@ export class MatterNodeGateway implements NodeGateway {
 
     getInfo(nodeId: NodeId): NodeInfo | null {
         const peer = this.#peer(nodeId);
-        // @matter/node 0.18.1: until then the node has no Basic Information to read.
+        // @matter/node 0.18.2: until then the node has no Basic Information to read.
         if (!peer.lifecycle.isSeeded) {
             return null;
         }
@@ -206,7 +206,7 @@ export class MatterNodeGateway implements NodeGateway {
         if (!peer.lifecycle.isSeeded) {
             return null;
         }
-        // @matter/node 0.18.1: `endpoints` indexes the whole tree, unlike `parts`, which holds only the direct children
+        // @matter/node 0.18.2: `endpoints` indexes the whole tree, unlike `parts`, which holds only the direct children
         // and would miss what a bridge exposes.
         return peer.endpoints
             .filter(isExposed)
@@ -214,7 +214,7 @@ export class MatterNodeGateway implements NodeGateway {
     }
 
     #observePeer(peer: ClientNode): void {
-        // @matter/general 0.18.1: a group holds on to what it observes until it is closed, so each peer has its own,
+        // @matter/general 0.18.2: a group holds on to what it observes until it is closed, so each peer has its own,
         // which goes when the peer does.
         const observers = new ObserverGroup();
         this.#peers.set(peer, { observers, nodeId: undefined });
@@ -229,7 +229,7 @@ export class MatterNodeGateway implements NodeGateway {
                 return;
             }
             if (change === EndpointLifecycle.Change.PartsReady || change === EndpointLifecycle.Change.Destroyed) {
-                // @matter/node 0.18.1: what the devices report waits in this buffer to be stored. A change of the
+                // @matter/node 0.18.2: what the devices report waits in this buffer to be stored. A change of the
                 // endpoints does not wait, so that the Matter storage stays in step with the database of the hub: see
                 // `docs/decisions/0008-hub-database-in-step-with-the-controller.md`.
                 this.#controller.env.get(ClientCacheBuffer).initiateFlush();
@@ -275,7 +275,7 @@ export class MatterNodeGateway implements NodeGateway {
     }
 
     #commissioningOptions(setupCode: string): CommissioningClient.CommissioningOptions {
-        // @matter/node 0.18.1: `pairingCode` is read as a manual pairing code, so a QR payload is decoded here.
+        // @matter/node 0.18.2: `pairingCode` is read as a manual pairing code, so a QR payload is decoded here.
         // The manual code is decoded too, so that a mistyped one is refused before the SDK is reached.
         if (!setupCode.startsWith(QR_PREFIX)) {
             try {

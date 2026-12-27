@@ -21,7 +21,7 @@ export function holdTime(context: TestContext): () => number {
         clearHeld(timer);
     };
     // Node 26.15.1: its own mock of `AbortSignal.timeout` aborts with an AbortError, and the real one with a
-    // TimeoutError. @matter/general 0.18.1 turns only the first into an error of its own.
+    // TimeoutError. @matter/general 0.18.2 turns only the first into an error of its own.
     context.mock.method(AbortSignal, "timeout", (delay: number) => {
         const controller = new AbortController();
         setTimeout(() => controller.abort(new DOMException("Timed out", "TimeoutError")), delay);

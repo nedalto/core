@@ -18,7 +18,7 @@ describe("decommissioning", () => {
         await client.notification("node:removed", (params) => isRecord(params) && params.nodeId === id);
         assert.deepEqual(await client.call("node.list"), []);
         assert.deepEqual(await client.call("endpoint.list"), []);
-        // @matter/node 0.18.1: a device that lost its last fabric resets and is commissionable again; one that kept
+        // @matter/node 0.18.2: a device that lost its last fabric resets and is commissionable again; one that kept
         // the hub's is not.
         const again = await client.call("node.commission", { setupCode: light.manualPairingCode });
         await nodeConnected(client, again);

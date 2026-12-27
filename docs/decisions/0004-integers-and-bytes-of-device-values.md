@@ -8,7 +8,7 @@ Matter attributes, command fields and command responses carry integers of up to 
 JSON, which carries them to clients, is interoperable only for integers within ±(2^53 − 1) (RFC 8259 §6, RFC 7493 §2.2): a client that reads values without a schema rounds a larger one without notice.
 In Matter, what goes beyond 2^53 are identifiers, and a rounded identifier names something else: the ACL subject `0xFFFFFFFD00010001` arrives as `0xFFFFFFFD00010000`.
 
-The SDK (@matter/types and @matter/protocol 0.18.1) leaves work to do in both directions:
+The SDK (@matter/types and @matter/protocol 0.18.2) leaves work to do in both directions:
 
 - It delivers a 64-bit field as a `number` or a `bigint` by the width the device encoded it with, not by its value: a uint64 of 5 arrives as `5` or as `5n`.
 - It does not check the reports it receives, so a device can report NaN or an infinity.
