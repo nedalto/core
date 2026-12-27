@@ -22,7 +22,7 @@ const ENDPOINT_ID = /^endpoint_[0-9a-f]{16}_[1-9][0-9]{0,4}$/;
 // Nineteen digits hold 2^63 − 1, and the cap spares `BigInt` a long text.
 const ROOM_ID = /^room_(0|[1-9][0-9]{0,18})$/;
 
-// The numbers of the endpoints that the hub exposes: Matter numbers them up to 65534 (@matter/types 0.18.1,
+// The numbers of the endpoints that the hub exposes: Matter numbers them up to 65534 (@matter/types 0.18.2,
 // `EndpointNumber.js`), and 0 is the administration of the node.
 const MAX_ENDPOINT_NUMBER = 65534;
 

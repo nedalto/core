@@ -25,13 +25,13 @@ export interface PeerEndpoint {
  * that the controller discovered and never commissioned.
  */
 export function nodeIdOf(peer: ClientNode): NodeId | undefined {
-    // @matter/node 0.18.1: this throws inside `peers.added`.
+    // @matter/node 0.18.2: this throws inside `peers.added`.
     const address = peer.peerAddress;
     return address === undefined ? undefined : toNodeId(address.nodeId);
 }
 
 function peerWith(controller: ServerNode, matterId: bigint): ClientNode | undefined {
-    // @matter/node 0.18.1: `peers.get(address)` walks the peers comparing their addresses too.
+    // @matter/node 0.18.2: `peers.get(address)` walks the peers comparing their addresses too.
     for (const peer of controller.peers) {
         if (peer.peerAddress?.nodeId === matterId) {
             return peer;
@@ -48,14 +48,14 @@ export const endpointIdOf = (nodeId: NodeId, endpoint: Endpoint): EndpointId => 
 
 /** Whether `endpoint` exists for clients, which endpoint 0, the node's administration, never does. */
 export const isExposed = (endpoint: Endpoint): boolean =>
-    // @matter/node 0.18.1: the index of a node holds an endpoint from `installed`, before it and its parts are ready.
+    // @matter/node 0.18.2: the index of a node holds an endpoint from `installed`, before it and its parts are ready.
     endpoint.number !== 0 && endpoint.lifecycle.isPartsReady && !endpoint.lifecycle.isGone;
 
 /** The endpoint that `endpointId` names, or `undefined` when the controller has none that it exposes. */
 export function endpointOf(controller: ServerNode, endpointId: EndpointId): PeerEndpoint | undefined {
     const { matterId, number } = parseEndpointId(endpointId);
     const peer = peerWith(controller, matterId);
-    // @matter/node 0.18.1: `endpoints` indexes the whole tree, unlike `parts`, and `for()` throws for a number it does
+    // @matter/node 0.18.2: `endpoints` indexes the whole tree, unlike `parts`, and `for()` throws for a number it does
     // not hold, as it does for every number but 0 of a peer whose structure is not seeded yet; `for(0)` is the peer.
     if (peer === undefined || !peer.endpoints.has(number)) {
         return undefined;

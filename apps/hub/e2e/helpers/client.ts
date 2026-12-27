@@ -110,7 +110,7 @@ export async function connect(context: TestContext, url: string): Promise<Client
 /**
  * Resolves once the hub reports the node as connected, in `node.list` or in a later `node:connection-changed`, which a
  * client receives only after `hub.subscribe`.
- * A test that ends while the hub connects to a device waits for this too: @matter/main 0.18.1 takes about 4.5 s longer
+ * A test that ends while the hub connects to a device waits for this too: @matter/main 0.18.2 takes about 4.5 s longer
  * to close a device whose hub stopped while connecting to it.
  */
 export async function nodeConnected(client: Client, nodeId: unknown): Promise<void> {

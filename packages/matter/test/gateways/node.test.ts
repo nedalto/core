@@ -76,7 +76,7 @@ async function gatewayOverPeer<T extends TestDevice>(t: TestContext, start: (net
     const bus = new RecordingBus();
     const gateway = new MatterNodeGateway(new QuietLogger(), bus, peer.owner);
     t.after(() => gateway.close());
-    // Not `peer.peerAddress`, which @matter/node 0.18.1 keeps once read and would stand in for what the gateway keeps.
+    // Not `peer.peerAddress`, which @matter/node 0.18.2 keeps once read and would stand in for what the gateway keeps.
     const address = peer.state.commissioning.peerAddress;
     assert.ok(address !== undefined);
     // Observed after the gateway, so that when it resolves the gateway has already had its turn.
@@ -103,7 +103,7 @@ async function namesAfterAdding(t: TestContext, endpoint: Endpoint) {
     return new Map(controller.node.endpointsOf(nodeId)?.map(({ number, name }) => [number, name]));
 }
 
-// @matter/main 0.18.1: the server behavior refuses the cluster below a bridged device, and the base behavior
+// @matter/main 0.18.2: the server behavior refuses the cluster below a bridged device, and the base behavior
 // does not, which is how a device could have it at two levels of one chain.
 const bridgedOutlet = (id: string, number: number, nodeLabel?: string): Endpoint =>
     new Endpoint(OnOffPlugInUnitDevice.with(BridgedDeviceBasicInformationBehavior), {
@@ -176,7 +176,7 @@ describe("MatterNodeGateway", () => {
         await server.start();
         const joined = new Promise<() => void>((resolve) => {
             server.peers.added.on((peer) => {
-                // @matter/node 0.18.1: emitted between the end of the commissioning and the first read.
+                // @matter/node 0.18.2: emitted between the end of the commissioning and the first read.
                 peer.lifecycle.commissioned.once(() => {
                     holdTime(t);
                     resolve(network.unplug(device));
@@ -351,7 +351,7 @@ describe("MatterNodeGateway", () => {
         {
             force: false,
             title: "removes the fabric from the device",
-            // @matter/node 0.18.1: removing the fabric drops the connection before the peer starts going.
+            // @matter/node 0.18.2: removing the fabric drops the connection before the peer starts going.
             emitted: (nodeId: unknown) => [
                 { name: "$node:connection-changed", payload: { nodeId, connection: "reconnecting" } },
                 { name: "$node:deleted", payload: { nodeId } },
@@ -420,7 +420,7 @@ describe("MatterNodeGateway", () => {
         const nodeId = await controller.node.commission(manualCode);
         await untilConnected(started, nodeId);
         await device.close();
-        // @matter/protocol 0.18.1: the controller gives up after 90 s on a device that does not answer.
+        // @matter/protocol 0.18.2: the controller gives up after 90 s on a device that does not answer.
         holdTime(t);
 
         await assert.rejects(passTime(t, controller.node.decommission(nodeId)), (error: unknown) => {
@@ -527,7 +527,7 @@ describe("MatterNodeGateway", () => {
 
         const nodeId = await controller.node.commission(manualCode);
 
-        // @matter/node 0.18.1: `commission()` returns after the initial read, before the subscription is live.
+        // @matter/node 0.18.2: `commission()` returns after the initial read, before the subscription is live.
         assert.equal(controller.node.connectionOf(nodeId), "reconnecting");
         assert.equal((await connected).nodeId, nodeId);
     });
@@ -577,7 +577,7 @@ describe("MatterNodeGateway", () => {
         const [fabric] = device.env.get(FabricManager);
         assert.ok(fabric !== undefined);
 
-        // @matter/node 0.18.1: as a device does when another administrator removes the hub with `RemoveFabric`, which
+        // @matter/node 0.18.2: as a device does when another administrator removes the hub with `RemoveFabric`, which
         // the controller learns from the Leave event, over its subscription (`#onLeave` in `Peers.js`).
         await fabric.leave();
 
@@ -595,7 +595,7 @@ describe("MatterNodeGateway", () => {
 
     test("reports nothing of a device that the controller discovered and did not commission, also after a restart", async (t) => {
         const network = new TestNetwork(t);
-        // Commissionable while the other one is commissioned: @matter/node 0.18.1 discovers it then and keeps it as a
+        // Commissionable while the other one is commissioned: @matter/node 0.18.2 discovers it then and keeps it as a
         // peer.
         await network.startDevice();
         const { manualCode } = await network.startDevice();
@@ -606,7 +606,7 @@ describe("MatterNodeGateway", () => {
         await first.start();
         const [nodeId] = await Promise.all([
             firstGateway.commission(manualCode),
-            // @matter/node 0.18.1: until then the device still has something to send, and takes up to 5 s to close.
+            // @matter/node 0.18.2: until then the device still has something to send, and takes up to 5 s to close.
             firstBus.next("$node:connection-changed", ({ connection }) => connection === "connected"),
         ]);
         const endpoints = firstGateway.endpointsOf(nodeId) ?? [];
@@ -632,7 +632,7 @@ describe("MatterNodeGateway", () => {
 
     test("list gives the nodes that the controller commissioned, and not a device that it only discovered", async (t) => {
         const network = new TestNetwork(t);
-        // Commissionable while the other one is commissioned: @matter/node 0.18.1 discovers it then and keeps it as a
+        // Commissionable while the other one is commissioned: @matter/node 0.18.2 discovers it then and keeps it as a
         // peer.
         await network.startDevice();
         const { manualCode } = await network.startDevice();
@@ -783,7 +783,7 @@ describe("MatterNodeGateway", () => {
         const { manualCode } = await network.startDevice();
         const { controller, bus } = await network.startController();
 
-        // @matter/node 0.18.1: the SDK reports the clusters of endpoint 0 changed several times meanwhile.
+        // @matter/node 0.18.2: the SDK reports the clusters of endpoint 0 changed several times meanwhile.
         const nodeId = await controller.node.commission(manualCode);
 
         assert.deepEqual(

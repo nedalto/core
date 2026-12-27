@@ -6,7 +6,7 @@ Status: Accepted
 
 The hub stores nodes, endpoints and rooms and names them in its API, its log and its errors.
 Nodes and endpoints already have natural keys in Matter: a node has its node id, an unsigned 64-bit integer that whoever commissions it chooses, and an endpoint has its endpoint number, unique within its node.
-@matter/main 0.18.1 numbers the nodes from 1, with a count that it keeps in the Matter storage.
+@matter/main 0.18.2 numbers the nodes from 1, with a count that it keeps in the Matter storage.
 Once that storage is lost, or older than the database, a new device gets the id of a stored node: its commissioning fails and can delete the stored node, and an id that a client kept can name another device.
 The Matter Core specification (dynamic endpoint allocation) forbids a bridge to change or reuse endpoint numbers, also across restarts.
 Rooms have no Matter counterpart.
@@ -46,4 +46,4 @@ Each id names its type.
 Node ids are long, and `matterId` nearly always takes its tagged form ([0004](0004-integers-and-bytes-of-device-values.md)).
 Their order says nothing of when each node was commissioned.
 A node that the Matter storage no longer has stays without a device, and never names another one ([0008](0008-hub-database-in-step-with-the-controller.md)).
-The SDK log has the digits of a node id without leading zeros (@matter/protocol 0.18.1 writes `node_9a065d0844bfcea6` as `@1:9a065d0844bfcea6`), and in the database `printf('%016x', id)` gives them.
+The SDK log has the digits of a node id without leading zeros (@matter/protocol 0.18.2 writes `node_9a065d0844bfcea6` as `@1:9a065d0844bfcea6`), and in the database `printf('%016x', id)` gives them.

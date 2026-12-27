@@ -40,7 +40,7 @@ export default defineConfig({
         banner: (chunk) => (chunk.isEntry ? "#!/usr/bin/env node" : ""),
         comments: false,
         // Inside main.js, the assignments of sdk-config.ts would run after the SDK has loaded, when @matter/nodejs
-        // 0.18.1 rejects them; as a chunk, main.js imports it before the SDK.
+        // 0.18.2 rejects them; as a chunk, main.js imports it before the SDK.
         // See `docs/decisions/0011-running-and-distributing-the-hub.md`.
         codeSplitting: { groups: [{ name: SDK_CONFIG_CHUNK, test: SDK_CONFIG_MODULE }] },
     },

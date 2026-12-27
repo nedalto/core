@@ -42,6 +42,6 @@ An endpoint is its node and its number: a bridge that reuses a number, which the
 
 What a device changed while the hub was down reaches the controller when the node connects again, usually after `start()`: it then comes as notices like any other.
 
-A device that leaves the fabric while the hub is not connected to it stays in the hub until a client removes it with `force`: @matter/node 0.18.1 learns it from the Leave event that the device sends.
+A device that leaves the fabric while the hub is not connected to it stays in the hub until a client removes it with `force`: @matter/node 0.18.2 learns it from the Leave event that the device sends.
 
 Revisit if a device needs to be told apart from another that reuses its number, which would take a stable id, such as the `UniqueID` of a bridged device.

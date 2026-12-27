@@ -34,7 +34,7 @@ import { RecordingBus } from "./bus.ts";
 import { defer } from "./cleanup.ts";
 import { QuietLogger } from "./logger.ts";
 
-// @matter/general 0.18.1: the SDK's logger, which the tests do not configure, prints every debug line of every node.
+// @matter/general 0.18.2: the SDK's logger, which the tests do not configure, prints every debug line of every node.
 Logger.level = LogLevel.FATAL;
 
 export interface TestDevice {
@@ -63,7 +63,7 @@ export interface TestController {
     readonly bus: RecordingBus;
 }
 
-// The root of a device that reports a longer label than Basic Information allows (32 bytes in @matter/model 0.18.1),
+// The root of a device that reports a longer label than Basic Information allows (32 bytes in @matter/model 0.18.2),
 // of up to 64 bytes.
 const LongLabelRoot = ServerNode.RootEndpoint.with(
     BasicInformationServer.alter({ attributes: { nodeLabel: { max: 64 } } }),
@@ -79,11 +79,11 @@ export async function untilConnected({ controller, bus }: TestController, nodeId
     }
 }
 
-/** Makes the controller of `peer` hold the device as a sleeping one, which @matter/node 0.18.1 waits for to wake. */
+/** Makes the controller of `peer` hold the device as a sleeping one, which @matter/node 0.18.2 waits for to wake. */
 export async function putToSleep(peer: ClientNode): Promise<void> {
     const address = peer.peerAddress;
     assert.ok(address !== undefined && peer.owner !== undefined);
-    // @matter/protocol 0.18.1: the sleep is made up in the registry of intermittently connected devices that the
+    // @matter/protocol 0.18.2: the sleep is made up in the registry of intermittently connected devices that the
     // fabric keeps, which is internal to the SDK; how a real long idle device checks in is not exercised.
     const icd = peer.owner.env.get(FabricManager).for(address.fabricIndex).icd;
     // No check-in arrives, so the key and counters are never used.
@@ -108,7 +108,7 @@ export class TestNetwork {
 
     constructor(context: TestContext) {
         this.#context = context;
-        // Registered first, so it runs after the devices are closed. @matter/node 0.18.1: a device that closes after
+        // Registered first, so it runs after the devices are closed. @matter/node 0.18.2: a device that closes after
         // its controller waits up to 5 s for what it was still sending to it.
         defer(context, async () => {
             await Promise.all([
@@ -123,12 +123,12 @@ export class TestNetwork {
         const index = ++this.#hosts;
         const environment = new Environment(`test-${index}`);
         const crypto = MockCrypto(index);
-        // @matter/general 0.18.1: the mock always draws the same bytes otherwise, so every node would get the id of its
+        // @matter/general 0.18.2: the mock always draws the same bytes otherwise, so every node would get the id of its
         // controller, and a device would refuse a second fabric, for which it would draw the key of the first.
         crypto.entropic = true;
         environment.set(Entropy, crypto);
         environment.set(Crypto, crypto);
-        // @matter/general 0.18.1: the storage service of production gives its driver in this handle, which does not
+        // @matter/general 0.18.2: the storage service of production gives its driver in this handle, which does not
         // pass on that the driver in memory asks to write at once.
         const openStorage = (): StorageDriverHandle => new StorageDriverHandle(storage, () => {});
         environment.set(StorageService, new MockStorageService(environment, openStorage));
@@ -161,7 +161,7 @@ export class TestNetwork {
     ): Promise<{ nodeId: NodeId; restarted: TestController }> {
         const started = await this.startController(environment);
         const nodeId = await started.controller.node.commission(manualCode);
-        // @matter/node 0.18.1: until then the device still has something to send, and would take up to 5 s to close.
+        // @matter/node 0.18.2: until then the device still has something to send, and would take up to 5 s to close.
         await untilConnected(started, nodeId);
         await started.controller.stop();
         return { nodeId, restarted: this.controller(environment) };
