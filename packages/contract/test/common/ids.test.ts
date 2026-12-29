@@ -17,7 +17,7 @@ import {
 const MATTER_IDS = [0n, 2n ** 64n - 1n];
 
 // Both ends of what isRoomId accepts.
-const ROW_IDS = [0n, 2n ** 63n - 1n];
+const ROW_IDS = [1, 999_999_999_999_999];
 
 describe("toNodeId", () => {
     test("writes node_ and the Matter node id in 16 hexadecimal digits", () => {
@@ -34,7 +34,7 @@ describe("toEndpointId", () => {
 
 describe("toRoomId", () => {
     test("writes room_ and the number in decimal", () => {
-        assert.equal(toRoomId(7n), "room_7");
+        assert.equal(toRoomId(7), "room_7");
     });
 });
 
@@ -47,15 +47,15 @@ describe("parseNodeId", () => {
 });
 
 describe("parseEndpointId", () => {
-    test("returns the Matter node id and the number the endpoint id was made from", () => {
-        for (const matterId of MATTER_IDS) {
-            assert.deepEqual(parseEndpointId(toEndpointId(toNodeId(matterId), 65534)), { matterId, number: 65534 });
-        }
+    test("returns the node and the number the endpoint id was made from", () => {
+        const nodeId = toNodeId(10n);
+
+        assert.deepEqual(parseEndpointId(toEndpointId(nodeId, 65534)), { nodeId, number: 65534 });
     });
 });
 
 describe("parseRoomId", () => {
-    test("returns the number the room id was made from up to 2^63 - 1", () => {
+    test("returns the number the room id was made from up to 15 digits", () => {
         for (const rowId of ROW_IDS) {
             assert.equal(parseRoomId(toRoomId(rowId)), rowId);
         }
@@ -94,7 +94,7 @@ describe("isNodeId", () => {
     });
 
     test("rejects an endpoint id and a room id", () => {
-        for (const value of [toEndpointId(toNodeId(10n), 2), toRoomId(10n)]) {
+        for (const value of [toEndpointId(toNodeId(10n), 2), toRoomId(10)]) {
             assert.equal(isNodeId(value), false, value);
         }
     });
@@ -139,15 +139,17 @@ describe("isEndpointId", () => {
 });
 
 describe("isRoomId", () => {
-    test("accepts room_ and a decimal without leading zeros up to 2^63 - 1, as toRoomId writes it", () => {
-        for (const rowId of [...ROW_IDS, 7n]) {
+    test("accepts room_ and a decimal of up to 15 digits without leading zeros, as toRoomId writes it", () => {
+        for (const rowId of [...ROW_IDS, 7]) {
             const roomId = toRoomId(rowId);
             assert.equal(isRoomId(roomId), true, roomId);
         }
     });
 
-    test("rejects another form of the number or the prefix, a number above 2^63 - 1 and what is not a string", () => {
+    test("rejects room 0 or of more than 15 digits, another form and what is not a string", () => {
         for (const value of [
+            "room_0",
+            "room_1000000000000000",
             "",
             "room_",
             "room_07",
@@ -162,9 +164,7 @@ describe("isRoomId", () => {
             "Room_7",
             "room-7",
             "7",
-            `room_${2n ** 63n}`,
             7,
-            7n,
             null,
         ]) {
             assert.equal(isRoomId(value), false, String(value));

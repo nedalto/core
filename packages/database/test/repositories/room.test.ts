@@ -24,7 +24,7 @@ describe("SqliteRoomRepository", () => {
     test("returns null for an unknown id", async (context) => {
         const { room } = await openDatabase(context);
 
-        assert.equal(room.findById(toRoomId(1n)), null);
+        assert.equal(room.findById(toRoomId(1)), null);
     });
 
     test("does not give a new room the id of a deleted one", async (context) => {
@@ -55,7 +55,7 @@ describe("SqliteRoomRepository", () => {
 
     test("setName throws RoomNotFoundError for an unknown id", async (context) => {
         const { room } = await openDatabase(context);
-        const id = toRoomId(1n);
+        const id = toRoomId(1);
 
         assert.throws(() => room.setName(id, "x"), isRoomNotFound(id));
     });
@@ -71,7 +71,7 @@ describe("SqliteRoomRepository", () => {
 
     test("delete throws RoomNotFoundError for an unknown id", async (context) => {
         const { room } = await openDatabase(context);
-        const id = toRoomId(1n);
+        const id = toRoomId(1);
 
         assert.throws(() => room.delete(id), isRoomNotFound(id));
     });

@@ -8,7 +8,7 @@ import { JsonRpcErrorCode } from "@nedalto/contract/server/types.ts";
 import { LIGHT_SHAPE, lightOf, stateOf } from "./helpers/fixtures.ts";
 import { startTransport } from "./helpers/transport.ts";
 
-const KITCHEN = { id: toRoomId(7n), name: "Kitchen" };
+const KITCHEN = { id: toRoomId(7), name: "Kitchen" };
 const SUBSCRIBE = '{"jsonrpc":"2.0","method":"hub.subscribe","id":"sub"}';
 
 describe("Subscriptions", () => {

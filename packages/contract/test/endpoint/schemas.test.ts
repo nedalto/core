@@ -102,7 +102,7 @@ describe("validateSetNameParams", () => {
 
 describe("validateSetRoomParams", () => {
     test("returns the room, or null to take the endpoint out of its room", () => {
-        const roomId = toRoomId(7n);
+        const roomId = toRoomId(7);
         assert.deepEqual(validateSetRoomParams({ id: ID, roomId }), { id: ID, roomId });
         assert.deepEqual(validateSetRoomParams({ id: ID, roomId: null }), { id: ID, roomId: null });
     });

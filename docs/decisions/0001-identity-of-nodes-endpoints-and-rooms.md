@@ -29,8 +29,7 @@ Rooms have no Matter counterpart.
 
 - Each id has one canonical form, the one `ids.ts` writes, and the API accepts no other, so an entity is always named by the same string.
 - Clients treat ids as opaque ([the protocol](../protocol.md#ids)), prefix included: promising it later would break no client, and withdrawing it would.
-- SQLite stores the native values, and `packages/database` converts them.
-  Its repositories create a record from what is not derived and return the record they stored, so an endpoint id cannot disagree with its node id and number.
+- The database leaves the prefix out, as each column holds one type of id.
 
 ## Alternatives
 
@@ -38,7 +37,7 @@ Rooms have no Matter counterpart.
 - **Numbering the nodes**, as the SDK does by default, or with a counter in the database, like the one for rooms: restoring a backup takes the count back, and a new device then gets the id of one commissioned after the backup, which still answers to it.
 - **Following bridged devices by the `UniqueID` of Bridged Device Basic Information**: optional before revision 4 of the cluster, and it changes with a factory reset of the bridge.
 - **Ids told apart by their shape alone** (16 hex digits for a node, a bare number for a room): a second type numbered by SQLite would take the shape of a room id and its values too, so a client that mixed them up would act on the wrong entity.
-- **Node ids in decimal**, as `matterId` carries them: up to 20 digits, which neither the SDK log nor half of the rows of the database would show.
+- **Node ids in decimal**, as `matterId` carries them: up to 20 digits, which the SDK log would not show.
 
 ## Consequences
 
@@ -46,4 +45,4 @@ Each id names its type.
 Node ids are long, and `matterId` nearly always takes its tagged form ([0004](0004-integers-and-bytes-of-device-values.md)).
 Their order says nothing of when each node was commissioned.
 A node that the Matter storage no longer has stays without a device, and never names another one ([0008](0008-hub-database-in-step-with-the-controller.md)).
-The SDK log has the digits of a node id without leading zeros (@matter/protocol 0.18.2 writes `node_9a065d0844bfcea6` as `@1:9a065d0844bfcea6`), and in the database `printf('%016x', id)` gives them.
+The SDK log has the digits of a node id without leading zeros (@matter/protocol 0.18.2 writes `node_045e97a7c3d0fe24` as `@1:45e97a7c3d0fe24`).

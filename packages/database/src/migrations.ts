@@ -14,7 +14,8 @@ export const MIGRATIONS: readonly Migration[] = [
             // Deleting a node or a room needs no further statement: the repositories rely on these
             // two actions, which fire because the connection enforces foreign keys.
             // AUTOINCREMENT keeps SQLite from giving a new room the id of the last one deleted.
-            // WITHOUT ROWID stores endpoints ordered by their key, with no hidden rowid or extra index.
+            // A node id is text, in 16 hexadecimal digits: an INTEGER does not hold every uint64.
+            // WITHOUT ROWID stores nodes and endpoints ordered by their key, with no hidden rowid or extra index.
             connection.exec(`
                 CREATE TABLE rooms (
                     id   INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -22,11 +23,11 @@ export const MIGRATIONS: readonly Migration[] = [
                 ) STRICT;
 
                 CREATE TABLE nodes (
-                    id INTEGER PRIMARY KEY
-                ) STRICT;
+                    id TEXT PRIMARY KEY
+                ) STRICT, WITHOUT ROWID;
 
                 CREATE TABLE endpoints (
-                    node_id INTEGER NOT NULL REFERENCES nodes(id) ON DELETE CASCADE,
+                    node_id TEXT NOT NULL REFERENCES nodes(id) ON DELETE CASCADE,
                     number  INTEGER NOT NULL,
                     name    TEXT NOT NULL,
                     room_id INTEGER REFERENCES rooms(id) ON DELETE SET NULL,
