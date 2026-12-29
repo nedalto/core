@@ -34,7 +34,7 @@ export class SqliteNodeRepository implements NodeRepository {
     }
 
     delete(id: NodeId): void {
-        if (this.#delete.run(toStoredNodeId(id)).changes === 0n) {
+        if (this.#delete.run(toStoredNodeId(id)).changes === 0) {
             throw new NodeNotFoundError(id);
         }
     }

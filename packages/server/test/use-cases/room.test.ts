@@ -52,7 +52,7 @@ describe("RoomUseCase", () => {
 
     test("rename and remove throw RoomNotFoundError and emit nothing when the room does not exist", () => {
         const { bus, useCase } = setup();
-        const missing = toRoomId(99n);
+        const missing = toRoomId(99);
 
         for (const change of [() => useCase.rename(missing, "Hall"), () => useCase.remove(missing)]) {
             assert.throws(change, (error) => {

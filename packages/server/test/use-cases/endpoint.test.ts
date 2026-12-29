@@ -70,7 +70,7 @@ describe("EndpointUseCase", () => {
 
     test("assignRoom throws RoomNotFoundError, before writing, and emits nothing when the room does not exist", () => {
         const { endpointRepository, light, bus, useCase } = setup();
-        const missing = toRoomId(99n);
+        const missing = toRoomId(99);
         // The foreign key of the database would fail the write; the fake would take it.
 
         assert.throws(

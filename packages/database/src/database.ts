@@ -62,9 +62,7 @@ class SqliteDatabase implements Database {
     }
 
     async start(): Promise<void> {
-        // Node 26.13 reads an INTEGER as a number unless told otherwise and throws past 2^53, also for
-        // the last inserted rowid that every `run()` reports, which a large node id can be.
-        const connection = new DatabaseSync(this.#filePath, { readBigInts: true });
+        const connection = new DatabaseSync(this.#filePath);
 
         connection.exec("PRAGMA journal_mode = WAL;");
         // FULL rather than NORMAL, set although Node 26.13 already defaults to it: a commit lost to

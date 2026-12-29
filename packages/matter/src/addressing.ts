@@ -30,7 +30,9 @@ export function nodeIdOf(peer: ClientNode): NodeId | undefined {
     return address === undefined ? undefined : toNodeId(address.nodeId);
 }
 
-function peerWith(controller: ServerNode, matterId: bigint): ClientNode | undefined {
+/** The peer that the controller has for `nodeId`, or `undefined` when it has none. */
+export function peerOf(controller: ServerNode, nodeId: NodeId): ClientNode | undefined {
+    const matterId = parseNodeId(nodeId);
     // @matter/node 0.18.2: `peers.get(address)` walks the peers comparing their addresses too.
     for (const peer of controller.peers) {
         if (peer.peerAddress?.nodeId === matterId) {
@@ -39,10 +41,6 @@ function peerWith(controller: ServerNode, matterId: bigint): ClientNode | undefi
     }
     return undefined;
 }
-
-/** The peer that the controller has for `nodeId`, or `undefined` when it has none. */
-export const peerOf = (controller: ServerNode, nodeId: NodeId): ClientNode | undefined =>
-    peerWith(controller, parseNodeId(nodeId));
 
 export const endpointIdOf = (nodeId: NodeId, endpoint: Endpoint): EndpointId => toEndpointId(nodeId, endpoint.number);
 
@@ -53,13 +51,13 @@ export const isExposed = (endpoint: Endpoint): boolean =>
 
 /** The endpoint that `endpointId` names, or `undefined` when the controller has none that it exposes. */
 export function endpointOf(controller: ServerNode, endpointId: EndpointId): PeerEndpoint | undefined {
-    const { matterId, number } = parseEndpointId(endpointId);
-    const peer = peerWith(controller, matterId);
+    const { nodeId, number } = parseEndpointId(endpointId);
+    const peer = peerOf(controller, nodeId);
     // @matter/node 0.18.2: `endpoints` indexes the whole tree, unlike `parts`, and `for()` throws for a number it does
     // not hold, as it does for every number but 0 of a peer whose structure is not seeded yet; `for(0)` is the peer.
     if (peer === undefined || !peer.endpoints.has(number)) {
         return undefined;
     }
     const endpoint = peer.endpoints.for(number);
-    return isExposed(endpoint) ? { nodeId: toNodeId(matterId), peer, endpoint } : undefined;
+    return isExposed(endpoint) ? { nodeId, peer, endpoint } : undefined;
 }

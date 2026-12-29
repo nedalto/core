@@ -49,20 +49,20 @@ export class SqliteEndpointRepository implements EndpointRepository {
     }
 
     setName(id: EndpointId, name: string): void {
-        if (this.#updateName.run(name, ...toStoredEndpointKey(id)).changes === 0n) {
+        if (this.#updateName.run(name, ...toStoredEndpointKey(id)).changes === 0) {
             throw new EndpointNotFoundError(id);
         }
     }
 
     setRoom(id: EndpointId, roomId: RoomId | null): void {
         const storedRoomId = roomId === null ? null : toStoredRoomId(roomId);
-        if (this.#updateRoom.run(storedRoomId, ...toStoredEndpointKey(id)).changes === 0n) {
+        if (this.#updateRoom.run(storedRoomId, ...toStoredEndpointKey(id)).changes === 0) {
             throw new EndpointNotFoundError(id);
         }
     }
 
     delete(id: EndpointId): void {
-        if (this.#delete.run(...toStoredEndpointKey(id)).changes === 0n) {
+        if (this.#delete.run(...toStoredEndpointKey(id)).changes === 0) {
             throw new EndpointNotFoundError(id);
         }
     }

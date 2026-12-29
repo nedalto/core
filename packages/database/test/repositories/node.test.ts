@@ -1,36 +1,38 @@
 import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
 import { describe, test } from "node:test";
 
 import { toNodeId } from "@nedalto/contract/common/ids.ts";
 import { NodeNotFoundError } from "@nedalto/contract/node/errors.ts";
 
-import { openDatabase } from "../helpers/database.ts";
+import { createSqliteDatabase } from "../../src/database.ts";
+import { defer } from "../helpers/cleanup.ts";
+import { openDatabase, temporaryDatabasePath } from "../helpers/database.ts";
+import { RecordingLogger } from "../helpers/logger.ts";
 
 describe("SqliteNodeRepository", () => {
-    test("returns a created node with its id intact across the uint64 range", async (context) => {
+    test("returns the created node by id", async (context) => {
         const { node } = await openDatabase(context);
-        // Both ends of the uint64 range, of the signed int64 it is stored in and of the safe integers.
-        const ids = [0n, 1n, 2n ** 53n, 2n ** 53n + 1n, 2n ** 63n - 1n, 2n ** 63n, 2n ** 64n - 1n].map(toNodeId);
+        const id = toNodeId(1n);
 
-        const created = ids.map((id) => node.create(id));
+        const created = node.create(id);
 
-        assert.deepEqual(
-            created,
-            ids.map((id) => ({ id })),
-        );
-        for (const record of created) {
-            assert.deepEqual(node.findById(record.id), record);
-        }
+        assert.deepEqual(created, { id });
+        assert.deepEqual(node.findById(id), created);
     });
 
-    test("keeps writing after creating a node id beyond the safe integers", async (context) => {
-        const { node } = await openDatabase(context);
-        const { id } = node.create(toNodeId(2n ** 53n + 1n));
+    // A later version of the hub reads the files that this one writes.
+    test("stores a node under the 16 hexadecimal digits of its id", async (context) => {
+        const path = temporaryDatabasePath(context);
+        const database = createSqliteDatabase(path, new RecordingLogger());
+        defer(context, () => database.stop());
+        await database.start();
+        const raw = new DatabaseSync(path);
+        defer(context, () => raw.close());
 
-        // The node id is the rowid of the last insert, which every later write reports.
-        node.delete(id);
+        database.node.create(toNodeId(0x9a065d0844bfcea6n));
 
-        assert.equal(node.findById(id), null);
+        assert.equal(raw.prepare("SELECT id FROM nodes").get()?.id, "9a065d0844bfcea6");
     });
 
     test("returns null for an unknown id", async (context) => {

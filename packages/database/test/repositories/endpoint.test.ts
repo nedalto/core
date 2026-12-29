@@ -25,25 +25,6 @@ describe("SqliteEndpointRepository", () => {
         assert.deepEqual(endpoint.findById(created.id), created);
     });
 
-    test("keeps the endpoints of a node whose id is stored as a negative int64 intact", async (context) => {
-        const { node, room, endpoint } = await openDatabase(context);
-        const { id: nodeId } = node.create(toNodeId(2n ** 64n - 1n));
-        const kitchen = room.create("Kitchen");
-
-        const created = endpoint.create(deviceEndpoint(nodeId, 1, "Old"));
-        endpoint.setName(created.id, "New");
-        endpoint.setRoom(created.id, kitchen.id);
-
-        const expected = { ...created, name: "New", roomId: kitchen.id };
-        assert.deepEqual(endpoint.findById(created.id), expected);
-        assert.deepEqual(endpoint.findByNode(nodeId), [expected]);
-        assert.deepEqual(endpoint.findAll(), [expected]);
-
-        endpoint.delete(created.id);
-
-        assert.deepEqual(endpoint.findByNode(nodeId), []);
-    });
-
     test("returns null for an unknown id", async (context) => {
         const { endpoint } = await openDatabase(context);
 

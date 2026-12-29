@@ -36,13 +36,13 @@ export class SqliteRoomRepository implements RoomRepository {
     }
 
     setName(id: RoomId, name: string): void {
-        if (this.#updateName.run(name, toStoredRoomId(id)).changes === 0n) {
+        if (this.#updateName.run(name, toStoredRoomId(id)).changes === 0) {
             throw new RoomNotFoundError(id);
         }
     }
 
     delete(id: RoomId): void {
-        if (this.#delete.run(toStoredRoomId(id)).changes === 0n) {
+        if (this.#delete.run(toStoredRoomId(id)).changes === 0) {
             throw new RoomNotFoundError(id);
         }
     }

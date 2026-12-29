@@ -229,7 +229,7 @@ describe("WebSocketTransport", () => {
     test("answers INTERNAL_ERROR and goes on serving when a response cannot be encoded", async (context) => {
         const { connect, roomRepository, logger } = await startTransport(context);
         const client = await connect();
-        const cyclic: { id: RoomId; name: string; self?: unknown } = { id: toRoomId(7n), name: "Kitchen" };
+        const cyclic: { id: RoomId; name: string; self?: unknown } = { id: toRoomId(7), name: "Kitchen" };
         cyclic.self = cyclic;
         roomRepository.records.set(cyclic.id, cyclic);
 

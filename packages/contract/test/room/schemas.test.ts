@@ -11,7 +11,7 @@ import {
 } from "../../src/room/schemas.ts";
 import { rejectedPaths } from "../helpers/validation.ts";
 
-const ID = toRoomId(7n);
+const ID = toRoomId(7);
 
 describe("validateListParams", () => {
     test("accepts params that are omitted or empty", () => {

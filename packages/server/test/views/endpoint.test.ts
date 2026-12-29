@@ -33,7 +33,7 @@ function setup(endpointGateway = new FakeEndpointGateway()) {
 describe("EndpointView", () => {
     test("stateOf joins the record, its name and room included, with the shape the gateway describes", () => {
         const { described, view } = setup();
-        const record = { ...described, name: "Desk", roomId: toRoomId(7n) };
+        const record = { ...described, name: "Desk", roomId: toRoomId(7) };
 
         assert.deepEqual(view.stateOf(record), stateOf(record));
     });

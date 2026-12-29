@@ -28,7 +28,7 @@ describe("RoomView", () => {
     });
 
     test("throws RoomNotFoundError, naming the room, when the room does not exist", () => {
-        const missing = toRoomId(99n);
+        const missing = toRoomId(99);
 
         assert.throws(
             () => setup().view.get(missing),

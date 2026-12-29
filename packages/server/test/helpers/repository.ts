@@ -12,7 +12,7 @@ import type { RoomRecord } from "@nedalto/contract/room/types.ts";
 /** A `RoomRepository` in memory, which a test can make fail or observe. */
 export class MemoryRoomRepository implements RoomRepository {
     readonly records = new Map<RoomId, RoomRecord>();
-    #lastRowId = 0n;
+    #lastRowId = 0;
 
     /** Thrown by the next call of any method, once. */
     failure: Error | undefined;
@@ -33,7 +33,7 @@ export class MemoryRoomRepository implements RoomRepository {
 
     create(name: string): RoomRecord {
         this.#failIfAsked();
-        this.#lastRowId += 1n;
+        this.#lastRowId += 1;
         const record = { id: toRoomId(this.#lastRowId), name };
         this.records.set(record.id, record);
         return record;
