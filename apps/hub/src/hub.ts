@@ -15,6 +15,7 @@ import { createDeviceSync } from "@nedalto/server/device-sync.ts";
 import { createWebSocketTransport } from "@nedalto/server/server.ts";
 
 import { createSyncEventBus } from "./bus.ts";
+import { createStorageLock } from "./lock.ts";
 
 class Hub implements Lifecycle {
     readonly #environment: Environment;
@@ -64,6 +65,10 @@ class Hub implements Lifecycle {
         const logger = createPlainLogger(hubLog.stream, loggerConfig.level, "Hub");
         this.#logger = logger;
         logger.notice("starting", this.#version);
+
+        // First, so that a second hub ends without touching the storage, and so released last: `createMatterController`
+        // needs a storage that no other process uses.
+        await this.#launch(this.#services, createStorageLock(join(storagePath, "hub.lock")));
 
         const bus = createSyncEventBus<ClientEventMap & DeviceEventMap>(logger);
         const database = await this.#launch(this.#services, createSqliteDatabase(join(storagePath, "hub.db"), logger));

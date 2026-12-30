@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 
@@ -25,6 +25,24 @@ describe("hub boot", () => {
 
         // Both starts appended to the one file, so the second did not replace it.
         assert.equal(readFileSync(join(first.logPath, "hub.log"), "utf8").match(/NOTICE Hub ready/g)?.length, 2);
+    });
+
+    test("starts again after it was killed, while another process has its pid", async (t) => {
+        const root = await scratchDirectory(t, "nedalto-e2e-hub-");
+        const first = await startHub(t, { root });
+        await first.kill();
+        // @matter/nodejs 0.18.2: the file holds the pid of the hub, which after a power cut any other process may have.
+        const pidFile = join(first.storagePath, "matter", "hub", "matter.pid");
+        writeFileSync(pidFile, readFileSync(pidFile, "utf8").replace(/^\d+/, String(process.pid)));
+
+        await assert.doesNotReject(startHub(t, { root }));
+    });
+
+    test("exits with 1 and says why on stderr when another hub uses the storage", async (t) => {
+        const root = await scratchDirectory(t, "nedalto-e2e-hub-");
+        await startHub(t, { root });
+
+        await assert.rejects(startHub(t, { root }), /exited with code 1 [^]*stderr:\n[^]*is another hub running\?/);
     });
 
     test("exits with 1 and says why on stderr when NEDALTO_AUTH_TOKEN is not set", async (t) => {

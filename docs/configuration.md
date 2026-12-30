@@ -15,7 +15,9 @@ Resolving them creates no directory and reads no file.
 | `NEDALTO_LOG_PATH`     | `~/.nedalto/log`     | Directory where the log files are written and rotated. |
 
 The hub creates the storage and log directories when it starts, if they do not exist.
-Under the storage path it keeps `hub.db`, its database, and `matter/`, the state of the Matter controller.
+Under the storage path it keeps `hub.db`, its database, `matter/`, the state of the Matter controller, and `hub.lock`, which lets a single hub at a time use the directory.
+A second hub with the same storage path exits with an error.
+`hub.lock` stays when the hub ends, also after a power cut, and does not keep it from starting again; do not delete it while the hub runs, because a second one could then start.
 The storage directory it creates can be opened only by the user that runs the hub, because the Matter storage keeps the private keys of the hub's fabric; restrict one you create yourself the same way, with `chmod 700`.
 Under the log path it writes `hub.log`, its own log, and `matter/hub.log`, the log of the Matter SDK.
 Rotated files are named `YYYYMMDD-HHmm-N-hub.log`, with `N` counting from 1, and `hub.log.txt` lists them so that the oldest are deleted past `maxFiles`; a rotated file missing from that list is never deleted.
