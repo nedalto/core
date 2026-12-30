@@ -28,9 +28,11 @@ export interface MatterControllerDeps {
     readonly bus: DeviceEventBus;
 }
 
-// @matter/node 0.18.2: the id of the SDK node is also the name of the directory where the SDK stores the fabric
-// credentials, so changing it leaves an installed hub without them.
-const NODE_ID = "hub";
+/**
+ * The id of the SDK node, which @matter/node 0.18.2 also gives to the directory where it stores the fabric credentials:
+ * changing it leaves an installed hub without them.
+ */
+export const NODE_ID = "hub";
 
 // A test vendor id of the CSA (0xFFF1-0xFFF4). The hardware version is not zero because @matter/node 0.18.2 takes
 // a zero as unset and warns that it uses development values.

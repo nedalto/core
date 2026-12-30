@@ -1,5 +1,14 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+    existsSync,
+    mkdirSync,
+    mkdtempSync,
+    readdirSync,
+    readFileSync,
+    rmSync,
+    statSync,
+    writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, type TestContext, test } from "node:test";
@@ -8,6 +17,7 @@ import type { Environment } from "@nedalto/config/environment.ts";
 import { validateConfig } from "@nedalto/contract/config/schemas.ts";
 
 import { createHub } from "../src/hub.ts";
+import { createStorageLock } from "../src/lock.ts";
 
 const VERSION = "0.0.1";
 
@@ -53,6 +63,19 @@ describe("createHub", () => {
         await assert.rejects(hub.start(), { code: "ENOTDIR" });
 
         assert.equal(statSync(environment.storagePath).mode & 0o777, 0o700);
+    });
+
+    test("start() rejects without opening the database while another hub uses the storage", async (context) => {
+        const environment = temporaryEnvironment(context);
+        mkdirSync(environment.storagePath);
+        const lock = createStorageLock(join(environment.storagePath, "hub.lock"));
+        await lock.start();
+        context.after(() => lock.stop());
+        const hub = createHub(environment, validateConfig({}), VERSION);
+
+        await assert.rejects(hub.start(), /is another hub running\?$/);
+
+        assert.equal(existsSync(join(environment.storagePath, "hub.db")), false);
     });
 
     test("start() logs its version, the error and the stop of what had started, and closes hub.log last, when matter/hub.log cannot be opened", async (context) => {

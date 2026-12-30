@@ -17,6 +17,9 @@ export interface RunningHub {
 
     /** Signals the hub and fails unless it exits with 0 in time; the end of the test does it if the test has not. */
     readonly stop: () => Promise<void>;
+
+    /** Ends the hub as a power cut would, with no chance to close anything. */
+    readonly kill: () => Promise<void>;
 }
 
 export interface Exit {
@@ -199,8 +202,13 @@ export async function startHub(context: TestContext, options: HubOptions = {}): 
             throw new Error(`the hub exited with ${describeExit(exit)} instead of 0:\n${output(exit)}`);
         }
     }
+    async function killAndWait(): Promise<void> {
+        child.kill("SIGKILL");
+        await exited;
+    }
     let stopping: Promise<void> | undefined;
     const stop = (): Promise<void> => (stopping ??= terminate());
+    const kill = (): Promise<void> => (stopping ??= killAndWait());
     defer(context, stop);
 
     await awaitLog(/NOTICE Hub ready/);
@@ -211,6 +219,7 @@ export async function startHub(context: TestContext, options: HubOptions = {}): 
         logPath,
         storagePath: join(root, "storage"),
         stop,
+        kill,
     };
 }
 

@@ -13,7 +13,7 @@ Packages import only `@nedalto/contract` subpaths (enforced by oxlint); `apps/hu
 - `packages/database`: SQLite persistence with `node:sqlite`.
 - `packages/matter`: Matter controller on `@matter/main`: commissioning and talking to devices.
 - `packages/server`: the client API: JSON-RPC over WebSocket, handlers, use cases and views; it also keeps `hub.db` up to date with the devices.
-- `apps/hub`: the executable; composes the packages and owns the event bus.
+- `apps/hub`: the executable; composes the packages and owns the event bus and the lock of the storage.
 
 ## Verification
 
