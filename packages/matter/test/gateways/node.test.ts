@@ -2,7 +2,7 @@ import "../../src/sdk-config.ts";
 import assert from "node:assert/strict";
 import { describe, type TestContext, test } from "node:test";
 
-import { MemoryStorageDriver, ObserverGroup, VendorId } from "@matter/main";
+import { ObserverGroup, VendorId } from "@matter/main";
 import { LevelControlServer } from "@matter/main/behaviors/level-control";
 import { EndpointLifecycle, NodeConnectionState, type ServerNode } from "@matter/main/node";
 import { FabricManager } from "@matter/main/protocol";
@@ -157,7 +157,7 @@ describe("MatterNodeGateway", () => {
         const nodeId = await passTime(t, commissioning);
 
         assert.deepEqual(gateway.list(), [nodeId]);
-        assert.equal(gateway.endpointsOf(nodeId), null);
+        assert.deepEqual(gateway.endpointsOf(nodeId), []);
         assert.deepEqual(
             warnings.map(([, id]) => id),
             [nodeId],
@@ -167,7 +167,7 @@ describe("MatterNodeGateway", () => {
         plugIn();
         await passTime(t, connected);
 
-        assert.equal(gateway.endpointsOf(nodeId)?.length, 1);
+        assert.equal(gateway.endpointsOf(nodeId).length, 1);
     });
 
     test("commission joins the device of a QR payload", async (t) => {
@@ -177,7 +177,7 @@ describe("MatterNodeGateway", () => {
 
         const nodeId = await controller.node.commission(qrCode);
 
-        assert.equal(controller.node.endpointsOf(nodeId)?.length, 1);
+        assert.equal(controller.node.endpointsOf(nodeId).length, 1);
     });
 
     test("commission throws ValidationError for a manual pairing code with a wrong check digit", async (t) => {
@@ -476,7 +476,7 @@ describe("MatterNodeGateway", () => {
             // @matter/node 0.18.2: until then the device still has something to send, and takes up to 5 s to close.
             firstBus.next("$node:connection-changed", ({ connection }) => connection === "connected"),
         ]);
-        const endpoints = firstGateway.endpointsOf(nodeId) ?? [];
+        const endpoints = firstGateway.endpointsOf(nodeId);
         const discoveredBefore = discovered(first).length;
         firstGateway.close();
         await first.close();
@@ -519,12 +519,12 @@ describe("MatterNodeGateway", () => {
         const bridge = await network.startBridge();
         const { controller, bus } = await network.startController();
         const nodeId = await controller.node.commission(bridge.manualCode);
-        const endpoints = controller.node.endpointsOf(nodeId) ?? [];
+        const endpoints = controller.node.endpointsOf(nodeId);
         // Within the notice, before anything else could run.
         const listed = new Promise((resolve) => {
             const unsubscribe = bus.on("$node:endpoints-changed", ({ nodeId: id }) => {
                 const now = controller.node.endpointsOf(id);
-                if (now !== null && now.length > endpoints.length) {
+                if (now.length > endpoints.length) {
                     unsubscribe();
                     resolve(now);
                 }
@@ -541,13 +541,13 @@ describe("MatterNodeGateway", () => {
         const bridge = await network.startBridge();
         const { controller, bus } = await network.startController();
         const nodeId = await controller.node.commission(bridge.manualCode);
-        const endpoints = controller.node.endpointsOf(nodeId) ?? [];
+        const endpoints = controller.node.endpointsOf(nodeId);
         const light = await bridge.addLight("light-3");
-        await bus.next("$node:endpoints-changed", () => controller.node.endpointsOf(nodeId)?.length === 4);
+        await bus.next("$node:endpoints-changed", () => controller.node.endpointsOf(nodeId).length === 4);
         const listed = new Promise((resolve) => {
             const unsubscribe = bus.on("$node:endpoints-changed", ({ nodeId: id }) => {
                 const now = controller.node.endpointsOf(id);
-                if (now !== null && now.length === endpoints.length) {
+                if (now.length === endpoints.length) {
                     unsubscribe();
                     resolve(now);
                 }
@@ -559,26 +559,6 @@ describe("MatterNodeGateway", () => {
         assert.deepEqual(await listed, endpoints);
     });
 
-    test("stores a change of the endpoints within a second of reporting it", async (t) => {
-        const network = new TestNetwork(t);
-        const bridge = await network.startBridge();
-        const storage = MemoryStorageDriver.create();
-        const started = await network.startController(network.environment(storage));
-        const nodeId = await started.controller.node.commission(bridge.manualCode);
-        await untilConnected(started, nodeId);
-        holdTime(t);
-        async function storedAfter(change: () => Promise<unknown>): Promise<number[]> {
-            const reported = started.bus.next("$node:endpoints-changed");
-            await passTime(t, Promise.all([change(), reported]));
-            await passTime(t, new Promise((resolve) => setTimeout(resolve, 1_000)));
-            const { peers } = await network.controllerNode(network.environment(storage.clone()));
-            return [...peers].flatMap((peer) => [...peer.endpoints].map(({ number }) => number));
-        }
-
-        assert.deepEqual(await storedAfter(() => bridge.addLight("light-3", 51)), [0, 1, 2, 3, 51]);
-        assert.deepEqual(await storedAfter(() => bridge.device.endpoints.for(51).delete()), [0, 1, 2, 3]);
-    });
-
     test("endpointsOf leaves out an endpoint that is installed and not ready yet", async (t) => {
         const { target, peer, nodeId, gateway, bus } = await gatewayOverPeer(t, (network) => network.startBridge());
         const whileInstalling: unknown[] = [];
@@ -587,10 +567,10 @@ describe("MatterNodeGateway", () => {
         observers.on(peer.lifecycle.changed, (change, endpoint) => {
             if (change === EndpointLifecycle.Change.Installed) {
                 assert.equal(peer.endpoints.has(endpoint.number), true);
-                whileInstalling.push(gateway.endpointsOf(nodeId)?.length);
+                whileInstalling.push(gateway.endpointsOf(nodeId).length);
             }
         });
-        const gained = bus.next("$node:endpoints-changed", () => gateway.endpointsOf(nodeId)?.length === 4);
+        const gained = bus.next("$node:endpoints-changed", () => gateway.endpointsOf(nodeId).length === 4);
 
         await target.addLight("light-3");
         await gained;
@@ -598,7 +578,7 @@ describe("MatterNodeGateway", () => {
         assert.deepEqual(whileInstalling, [3]);
     });
 
-    test("endpointsOf and getInfo are null until the node is seeded, and the notice of seeded reports a change", async (t) => {
+    test("endpointsOf gives none and getInfo null until the node is seeded, and the notice of seeded reports a change", async (t) => {
         const network = new TestNetwork(t);
         const { manualCode } = await network.startDevice();
         const peer = await network.peer(manualCode, { autoStateInitialize: false, autoSubscribe: false });
@@ -610,14 +590,14 @@ describe("MatterNodeGateway", () => {
         assert.ok(address !== undefined);
         const nodeId = toNodeId(address.nodeId);
 
-        assert.equal(gateway.endpointsOf(nodeId), null);
+        assert.deepEqual(gateway.endpointsOf(nodeId), []);
         assert.equal(gateway.getInfo(nodeId), null);
 
-        const seeded = bus.next("$node:endpoints-changed", ({ nodeId: id }) => gateway.endpointsOf(id) !== null);
+        const seeded = bus.next("$node:endpoints-changed", ({ nodeId: id }) => gateway.endpointsOf(id).length > 0);
         await peer.set({ network: { autoSubscribe: true } });
 
         assert.deepEqual(await seeded, { nodeId });
-        assert.equal(gateway.endpointsOf(nodeId)?.length, 1);
+        assert.equal(gateway.endpointsOf(nodeId).length, 1);
         assert.equal(gateway.getInfo(nodeId)?.id, nodeId);
     });
 
@@ -655,7 +635,7 @@ describe("MatterNodeGateway", () => {
         const { controller, bus } = await network.startController();
         const nodeId = await controller.node.commission(bridge.manualCode);
         const light = await bridge.addLight("light-3");
-        await bus.next("$node:endpoints-changed", () => controller.node.endpointsOf(nodeId)?.length === 4);
+        await bus.next("$node:endpoints-changed", () => controller.node.endpointsOf(nodeId).length === 4);
         const changed = bus.next("$endpoint:shape-changed");
 
         light.behaviors.require(LevelControlServer);

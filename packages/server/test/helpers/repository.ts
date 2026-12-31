@@ -128,6 +128,8 @@ export class MemoryEndpointRepository implements EndpointRepository {
     /** Called while an endpoint is deleted, before it is. */
     onDelete: (() => void) | undefined;
 
+    readonly #deleted = new Map<EndpointId, EndpointRecord>();
+
     findById(id: EndpointId): EndpointRecord | null {
         this.failures.check("findById");
         return this.records.get(id) ?? null;
@@ -146,7 +148,7 @@ export class MemoryEndpointRepository implements EndpointRepository {
     create(id: EndpointId): EndpointRecord {
         this.failures.check("create");
         this.onCreate?.();
-        const record = { id, ...parseEndpointId(id), name: null, roomId: null };
+        const record = this.#deleted.get(id) ?? { id, ...parseEndpointId(id), name: null, roomId: null };
         this.records.set(id, record);
         return record;
     }
@@ -164,9 +166,12 @@ export class MemoryEndpointRepository implements EndpointRepository {
     delete(id: EndpointId): void {
         this.failures.check("delete");
         this.onDelete?.();
-        if (!this.records.delete(id)) {
+        const record = this.records.get(id);
+        if (record === undefined) {
             throw new EndpointNotFoundError(id);
         }
+        this.records.delete(id);
+        this.#deleted.set(id, record);
     }
 
     #update(id: EndpointId, changes: Partial<EndpointRecord>): void {

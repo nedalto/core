@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
 import { describe, test } from "node:test";
 
 import { type EndpointId, toEndpointId, toNodeId } from "@nedalto/contract/common/ids.ts";
 import { EndpointNotFoundError } from "@nedalto/contract/endpoint/errors.ts";
 
-import { openDatabase } from "../helpers/database.ts";
+import { defer } from "../helpers/cleanup.ts";
+import { openDatabase, temporaryDatabasePath } from "../helpers/database.ts";
 
 const isEndpointNotFound =
     (id: EndpointId) =>
@@ -118,7 +120,51 @@ describe("SqliteEndpointRepository", () => {
         endpoint.delete(removed.id);
 
         assert.deepEqual(endpoint.findByNode(created.id), [kept]);
+        assert.deepEqual(endpoint.findAll(), [kept]);
+        assert.equal(endpoint.findById(removed.id), null);
         assert.deepEqual(node.findById(created.id), created);
+    });
+
+    // A later version of the hub reads the files that this one writes.
+    test("delete stores when the endpoint was deleted, in seconds since the epoch", async (context) => {
+        const path = temporaryDatabasePath(context);
+        const { node, endpoint } = await openDatabase(context, path);
+        const raw = new DatabaseSync(path);
+        defer(context, () => raw.close());
+        const { id: nodeId } = node.create(toNodeId(1n));
+        const { id } = endpoint.create(toEndpointId(nodeId, 1));
+        const before = Math.floor(Date.now() / 1000);
+
+        endpoint.delete(id);
+
+        const deletedAt = raw.prepare("SELECT deleted_at FROM endpoints").get()?.deleted_at;
+        assert.ok(typeof deletedAt === "number" && deletedAt >= before && deletedAt <= Date.now() / 1000);
+    });
+
+    test("create brings a deleted endpoint back with the name and the room that it had", async (context) => {
+        const { node, room, endpoint } = await openDatabase(context);
+        const { id: nodeId } = node.create(toNodeId(1n));
+        const { id } = endpoint.create(toEndpointId(nodeId, 1));
+        const { id: roomId } = room.create("Kitchen");
+        endpoint.setName(id, "Ceiling");
+        endpoint.setRoom(id, roomId);
+        endpoint.delete(id);
+
+        const created = endpoint.create(id);
+
+        assert.deepEqual(created, { id, nodeId, number: 1, name: "Ceiling", roomId });
+        assert.deepEqual(endpoint.findAll(), [created]);
+    });
+
+    test("setName, setRoom and delete throw EndpointNotFoundError for a deleted endpoint", async (context) => {
+        const { node, endpoint } = await openDatabase(context);
+        const { id: nodeId } = node.create(toNodeId(1n));
+        const { id } = endpoint.create(toEndpointId(nodeId, 1));
+        endpoint.delete(id);
+
+        assert.throws(() => endpoint.setName(id, "x"), isEndpointNotFound(id));
+        assert.throws(() => endpoint.setRoom(id, null), isEndpointNotFound(id));
+        assert.throws(() => endpoint.delete(id), isEndpointNotFound(id));
     });
 
     test("setName throws EndpointNotFoundError for an unknown id", async (context) => {

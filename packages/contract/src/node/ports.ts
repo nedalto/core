@@ -51,17 +51,17 @@ export interface NodeGateway {
     connectionOf(nodeId: NodeId): NodeConnection;
 
     /**
-     * What the node reports about itself, or `null` before the controller has read its structure, as `endpointsOf`.
+     * What the node reports about itself, or `null` before the controller has read its structure.
      *
      * Throws `NodeNotFoundError` for an unknown node.
      */
     getInfo(nodeId: NodeId): NodeInfo | null;
 
     /**
-     * The endpoints the node has now, or `null` before the controller has read its structure.
+     * The endpoints the node has now: none before the controller has read its structure.
      * They leave out endpoint 0, which holds the node's own administration.
      *
      * Throws `NodeNotFoundError` for an unknown node.
      */
-    endpointsOf(nodeId: NodeId): readonly EndpointId[] | null;
+    endpointsOf(nodeId: NodeId): readonly EndpointId[];
 }

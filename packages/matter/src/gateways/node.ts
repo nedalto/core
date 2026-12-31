@@ -2,7 +2,6 @@ import "../sdk-config.ts";
 import { Crypto, ObserverGroup } from "@matter/main";
 import { BasicInformationClient } from "@matter/main/behaviors/basic-information";
 import {
-    ClientCacheBuffer,
     type ClientNode,
     type CommissioningClient,
     EndpointLifecycle,
@@ -167,10 +166,10 @@ export class MatterNodeGateway implements NodeGateway {
         };
     }
 
-    endpointsOf(nodeId: NodeId): readonly EndpointId[] | null {
+    endpointsOf(nodeId: NodeId): readonly EndpointId[] {
         const peer = this.#peer(nodeId);
         if (!peer.lifecycle.isSeeded) {
-            return null;
+            return [];
         }
         // @matter/node 0.18.2: `endpoints` indexes the whole tree, unlike `parts`, which holds only the direct children
         // and would miss what a bridge exposes.
@@ -193,10 +192,6 @@ export class MatterNodeGateway implements NodeGateway {
                 return;
             }
             if (change === EndpointLifecycle.Change.PartsReady || change === EndpointLifecycle.Change.Destroyed) {
-                // @matter/node 0.18.2: what the devices report waits in this buffer to be stored. A change of the
-                // endpoints does not wait, so that the Matter storage stays in step with the database of the hub: see
-                // `docs/decisions/0008-hub-database-in-step-with-the-controller.md`.
-                this.#controller.env.get(ClientCacheBuffer).initiateFlush();
                 this.#report(peer, (nodeId) => {
                     this.#bus.emit("$node:endpoints-changed", { nodeId });
                 });

@@ -149,12 +149,7 @@ class DeviceSync implements Lifecycle {
     // announces both, with no `await` from the write to the emit: no change of an attribute of an endpoint it stores
     // comes before its `endpoint:added`.
     #reconcile(nodeId: NodeId): void {
-        const endpointIds = this.#nodeGateway.endpointsOf(nodeId);
-        // The controller has not read the structure of the node yet, and reports it when it has.
-        if (endpointIds === null) {
-            return;
-        }
-        const found = new Set(endpointIds);
+        const found = new Set(this.#nodeGateway.endpointsOf(nodeId));
         const stored = new Set(this.#endpointRepository.findByNode(nodeId).map(({ id }) => id));
         const removed = stored.difference(found);
         const added = found.difference(stored);
