@@ -194,11 +194,12 @@ A connection that subscribes again gets a new snapshot, and goes on receiving ea
 A client gets no event about a node or an endpoint before the snapshot or the event that gives it, nor after the event that removes it.
 
 `endpoint:added` and `endpoint:removed` tell of a change in the structure of a device, such as a bridge that gains or loses a device, whether the hub sees it live or learns it when the device connects again.
-`endpoint:added` carries the endpoint as `node:added` does, with `name` and `roomId` at `null`.
 They are not sent when a node is commissioned or removed: `node:added` carries the endpoints of the node, and with `node:removed` the client discards them.
-The `node:added` of a node whose structure the hub has not read yet carries no endpoints, and they come later with `endpoint:added`.
-It is a node whose device stopped answering as it joined, or one that the hub finds in the Matter storage as it starts.
-An endpoint does not get `endpoint:room-changed` when it is removed: its name and room go with it.
+`endpoint:added` carries the endpoint as `node:added` does.
+A new one has `name` and `roomId` at `null`, and one that comes back, such as a device that its bridge had not loaded yet as it started, has those that it had.
+A node whose structure the hub has not read yet comes without endpoints, in its `node:added` or in a snapshot, and they come later with `endpoint:added`.
+That happens when a device stops answering as it joins, and can happen after the hub dies, until the device connects.
+An endpoint does not get `endpoint:room-changed` when it is removed.
 
 `endpoint:shape-changed` carries the whole endpoint when its device gives it other clusters, attributes or accepted commands, or another device type, as an update of its firmware may do, or when the device takes another name, as when the user renames it in the app of its bridge.
 One update can bring several, each with the whole endpoint as the hub knows it then.

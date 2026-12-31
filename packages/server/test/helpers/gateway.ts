@@ -27,11 +27,8 @@ export class FakeNodeGateway implements NodeGateway {
     /** What `getInfo` answers for each node it knows; any other node is unknown. */
     readonly infos = new Map<NodeId, NodeInfo | null>();
 
-    /**
-     * What `endpointsOf` answers for each node that the controller has, which `list` gives: `null` until the controller
-     * reads its structure.
-     */
-    readonly endpoints = new Map<NodeId, readonly EndpointId[] | null>();
+    /** What `endpointsOf` answers for each node that the controller has, which `list` gives. */
+    readonly endpoints = new Map<NodeId, readonly EndpointId[]>();
 
     async commission(setupCode: string): Promise<NodeId> {
         this.commissionCalls.push(setupCode);
@@ -72,7 +69,7 @@ export class FakeNodeGateway implements NodeGateway {
         return info;
     }
 
-    endpointsOf(nodeId: NodeId): readonly EndpointId[] | null {
+    endpointsOf(nodeId: NodeId): readonly EndpointId[] {
         const endpoints = this.endpoints.get(nodeId);
         if (endpoints === undefined) {
             throw new NodeNotFoundError(nodeId);

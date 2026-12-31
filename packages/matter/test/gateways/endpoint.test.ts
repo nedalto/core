@@ -150,7 +150,7 @@ async function commissionLight(t: TestContext) {
     const { manualCode, device } = await network.startDevice();
     const started = await network.startController();
     const nodeId = await started.controller.node.commission(manualCode);
-    const [endpointId] = started.controller.node.endpointsOf(nodeId) ?? [];
+    const [endpointId] = started.controller.node.endpointsOf(nodeId);
     assert.ok(endpointId !== undefined);
     return { ...started, network, device, nodeId, endpointId };
 }
@@ -361,7 +361,7 @@ async function nameEndpointBeforeItsData(t: TestContext) {
     await untilConnected(started, nodeId);
     const named = started.bus.next(
         "$node:endpoints-changed",
-        () => (started.controller.node.endpointsOf(nodeId)?.length ?? 0) > 1,
+        () => started.controller.node.endpointsOf(nodeId).length > 1,
     );
     // The root among its parts, and the light among its own, name an endpoint 9 that the device does not have.
     await device.act((agent) => {
@@ -951,7 +951,7 @@ describe("MatterEndpointGateway", () => {
         const { manualCode } = await network.startBridge();
         const { controller } = await network.startController();
         const nodeId = await controller.node.commission(manualCode);
-        const [aggregator, ...lights] = controller.node.endpointsOf(nodeId) ?? [];
+        const [aggregator, ...lights] = controller.node.endpointsOf(nodeId);
         assert.ok(aggregator !== undefined);
         assert.equal(lights.length, 2);
 
@@ -968,7 +968,7 @@ describe("MatterEndpointGateway", () => {
         const { controller } = await network.startController();
         const nodeId = await controller.node.commission(bridge.manualCode);
         // The aggregator, the two lights, and then the strip with its outlets.
-        const [aggregator, , , strip, ...outlets] = controller.node.endpointsOf(nodeId) ?? [];
+        const [aggregator, , , strip, ...outlets] = controller.node.endpointsOf(nodeId);
         assert.ok(aggregator !== undefined && strip !== undefined);
         assert.equal(outlets.length, 2);
 

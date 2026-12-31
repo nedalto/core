@@ -70,7 +70,7 @@ export class NodeUseCase {
      * endpoints, which come with the next change of its endpoints.
      */
     adopt(nodeId: NodeId): void {
-        const endpoints = this.#nodeGateway.endpointsOf(nodeId) ?? [];
+        const endpoints = this.#nodeGateway.endpointsOf(nodeId);
         const records = this.#transactor.run(() => {
             this.#nodeRepository.create(nodeId);
             return endpoints.map((id) => this.#endpointRepository.create(id));

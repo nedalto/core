@@ -8,13 +8,11 @@ import {
     Environment,
     Logger,
     LogLevel,
-    MemoryStorageDriver,
     MockCrypto,
     MockNetwork,
     MockStorageService,
     Network,
     NetworkSimulator,
-    StorageDriverHandle,
     StorageService,
     VendorId,
 } from "@matter/main";
@@ -45,7 +43,7 @@ export interface TestDevice {
 /** A bridge whose devices can come and go while it runs. */
 export interface TestBridge extends TestDevice {
     /** Adds a bridged light that is on, under the aggregator, so its state cannot be mistaken for a default. */
-    readonly addLight: (id: string, number?: number) => Promise<Endpoint>;
+    readonly addLight: (id: string) => Promise<Endpoint>;
 
     /** Adds `endpoint` under the aggregator, for a shape the other helpers do not build. */
     readonly add: (endpoint: Endpoint) => Promise<Endpoint>;
@@ -111,8 +109,8 @@ export class TestNetwork {
         });
     }
 
-    /** An environment on a new host of the network, with crypto and `storage` that run in memory. */
-    environment(storage = MemoryStorageDriver.create()): Environment {
+    /** An environment on a new host of the network, with crypto and storage that run in memory. */
+    environment(): Environment {
         const index = ++this.#hosts;
         const environment = new Environment(`test-${index}`);
         const crypto = MockCrypto(index);
@@ -121,10 +119,7 @@ export class TestNetwork {
         crypto.entropic = true;
         environment.set(Entropy, crypto);
         environment.set(Crypto, crypto);
-        // @matter/general 0.18.2: the storage service of production gives its driver in this handle, which does not
-        // pass on that the driver in memory asks to write at once.
-        const openStorage = (): StorageDriverHandle => new StorageDriverHandle(storage, () => {});
-        environment.set(StorageService, new MockStorageService(environment, openStorage));
+        environment.set(StorageService, new MockStorageService(environment));
         environment.set(Network, this.#simulator.addHost(index));
         return environment;
     }
@@ -148,10 +143,8 @@ export class TestNetwork {
      * Commissions the device with a controller, stops it once the node is connected, and returns the id of the node and
      * a controller that is not started, on the same environment and so with the same storage.
      */
-    async commissionAndRestart(
-        manualCode: string,
-        environment: Environment = this.environment(),
-    ): Promise<{ nodeId: NodeId; restarted: TestController }> {
+    async commissionAndRestart(manualCode: string): Promise<{ nodeId: NodeId; restarted: TestController }> {
+        const environment = this.environment();
         const started = await this.startController(environment);
         const nodeId = await started.controller.node.commission(manualCode);
         // @matter/node 0.18.2: until then the device still has something to send, and would take up to 5 s to close.
@@ -223,11 +216,10 @@ export class TestNetwork {
             await aggregator.add(endpoint);
             return endpoint;
         }
-        const addLight = (id: string, number?: number, onOff = true): Promise<Endpoint> =>
+        const addLight = (id: string, onOff = true): Promise<Endpoint> =>
             addEndpoint(
                 new Endpoint(OnOffLightDevice.with(BridgedDeviceBasicInformationServer), {
                     id,
-                    number,
                     onOff: { onOff },
                     bridgedDeviceBasicInformation: bridgedInformation(id, "Bridged Light"),
                 }),
@@ -247,8 +239,8 @@ export class TestNetwork {
         const started = await this.#startNode({ nodeLabel: "", productName: "Test Bridge" }, async (device) => {
             await device.add(aggregator);
             // One after the other, so that the endpoint numbers follow the order.
-            await addLight("light-1", undefined, false);
-            await addLight("light-2", undefined, false);
+            await addLight("light-1", false);
+            await addLight("light-2", false);
         });
         return { ...started, addLight, addStrip, add: addEndpoint };
     }

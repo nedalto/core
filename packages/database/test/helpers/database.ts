@@ -15,8 +15,8 @@ export function temporaryDatabasePath(context: TestContext): string {
 }
 
 /** A started database on a temporary file, stopped when the test ends. */
-export async function openDatabase(context: TestContext): Promise<Database> {
-    const database = createSqliteDatabase(temporaryDatabasePath(context), new RecordingLogger());
+export async function openDatabase(context: TestContext, path = temporaryDatabasePath(context)): Promise<Database> {
+    const database = createSqliteDatabase(path, new RecordingLogger());
     defer(context, () => database.stop());
     await database.start();
     return database;

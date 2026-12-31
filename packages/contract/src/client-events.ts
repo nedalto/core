@@ -32,13 +32,13 @@ export interface ClientEventMap {
         readonly timestamp: number;
     };
 
-    /** A node that was already in the hub gained an endpoint. */
+    /** A node that was already in the hub gained an endpoint, or got back one that it had lost. */
     "endpoint:added": {
         readonly endpoint: EndpointState;
         readonly timestamp: number;
     };
 
-    /** A node that stays in the hub lost an endpoint, and the endpoint its name and room. */
+    /** A node that stays in the hub lost an endpoint. */
     "endpoint:removed": {
         readonly endpointId: EndpointId;
         readonly timestamp: number;

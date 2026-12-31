@@ -1,5 +1,5 @@
 import "./sdk-config.ts";
-import { type Environment, Minutes, VendorId } from "@matter/main";
+import { type Environment, VendorId } from "@matter/main";
 import { ControllerBehavior, ServerNode } from "@matter/main/node";
 
 import { InternalError } from "@nedalto/contract/common/errors.ts";
@@ -90,10 +90,6 @@ export class MatterController implements Controller {
             // @matter/node 0.18.2: the label of our fabric on the devices, "matter.js" by default, which the SDK
             // sets on each peer once, after its first subscription.
             controller: { adminFabricLabel: BASIC_INFORMATION.vendorName },
-            // The attributes that the devices report wait in memory to be stored together: a hub that dies loses those
-            // that wait, and storing each report at once would write several times more. @matter/general 0.18.2 would
-            // wait 20 minutes.
-            network: { clientCacheFlushInterval: Minutes(1) },
         });
         // @matter/node 0.18.2: the peers are read from storage on first access and start connecting when the server
         // goes online, so the gateway observes them before `start()`.

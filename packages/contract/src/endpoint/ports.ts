@@ -7,7 +7,7 @@ export interface EndpointRepository {
     findAll(): EndpointRecord[];
     findByNode(nodeId: NodeId): EndpointRecord[];
 
-    /** Its node must already be stored. */
+    /** Its node must already be stored. An endpoint that was deleted comes back with the name and the room it had. */
     create(id: EndpointId): EndpointRecord;
 
     /**
@@ -22,7 +22,10 @@ export interface EndpointRepository {
      */
     setRoom(id: EndpointId, roomId: RoomId | null): void;
 
-    /** Throws `EndpointNotFoundError` if the endpoint does not exist. */
+    /**
+     * Deletes the endpoint, and keeps its name and its room for `create` until its node is deleted.
+     * Throws `EndpointNotFoundError` if the endpoint does not exist.
+     */
     delete(id: EndpointId): void;
 }
 

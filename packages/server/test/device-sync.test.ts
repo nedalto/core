@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { toEndpointId, toNodeId } from "@nedalto/contract/common/ids.ts";
+import { toEndpointId, toNodeId, toRoomId } from "@nedalto/contract/common/ids.ts";
 import type { EndpointShape } from "@nedalto/contract/endpoint/types.ts";
 
 import { createDeviceSync } from "../src/device-sync.ts";
@@ -64,17 +64,6 @@ describe("createDeviceSync", () => {
             { name: "endpoint:removed", payload: { endpointId: GONE, timestamp: 1_000 } },
             { name: "endpoint:added", payload: { endpoint: stateOf(recordOf(NEW), NEW_SHAPE), timestamp: 1_000 } },
         ]);
-    });
-
-    test("start() leaves the endpoints of a node as they are while the controller has not read its structure", async () => {
-        const { bus, transactor, endpointRepository, nodeGateway, sync } = setup();
-        nodeGateway.endpoints.set(NODE, null);
-
-        await sync.start();
-
-        assert.equal(transactor.runs, 0);
-        assert.deepEqual([...endpointRepository.records.values()], [recordOf(KEPT), recordOf(GONE)]);
-        assert.deepEqual(bus.emitted, []);
     });
 
     test("start() warns of a stored node that the controller does not have, and keeps it", async () => {
@@ -145,6 +134,24 @@ describe("createDeviceSync", () => {
             { name: "endpoint:removed", payload: { endpointId: GONE, timestamp: 1_000 } },
             { name: "endpoint:added", payload: { endpoint: stateOf(recordOf(NEW), NEW_SHAPE), timestamp: 1_000 } },
         ]);
+    });
+
+    test("announces an endpoint that comes back with the name and the room that it had", async (context) => {
+        context.mock.timers.enable({ apis: ["Date"], now: 1_000 });
+        const { bus, endpointRepository, nodeGateway, sync } = setup();
+        const roomId = toRoomId(7);
+        endpointRepository.setName(GONE, "Desk");
+        endpointRepository.setRoom(GONE, roomId);
+        nodeGateway.endpoints.set(NODE, [KEPT]);
+        await sync.start();
+
+        nodeGateway.endpoints.set(NODE, [KEPT, GONE]);
+        bus.notify("$node:endpoints-changed", { nodeId: NODE });
+
+        assert.deepEqual(bus.emitted.at(-1), {
+            name: "endpoint:added",
+            payload: { endpoint: stateOf({ ...recordOf(GONE), name: "Desk", roomId }), timestamp: 1_000 },
+        });
     });
 
     test("writes and emits nothing for a notice of a node whose endpoints are as stored", async () => {

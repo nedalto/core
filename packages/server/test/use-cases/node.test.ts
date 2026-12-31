@@ -198,16 +198,6 @@ describe("NodeUseCase", () => {
         ]);
     });
 
-    test("adopt stores the node without endpoints while the controller has not read its structure", async () => {
-        const { nodeRepository, endpointRepository, nodeGateway, useCase } = setup();
-        nodeGateway.endpoints.set(NODE, null);
-
-        useCase.adopt(NODE);
-
-        assert.deepEqual([...nodeRepository.records.keys()], [NODE]);
-        assert.equal(endpointRepository.records.size, 0);
-    });
-
     test("adopt throws and emits nothing when a write fails", async () => {
         const { bus, nodeGateway, endpointRepository, useCase } = setup();
         const failure = new Error("disk I/O error");
