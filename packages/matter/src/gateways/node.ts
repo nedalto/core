@@ -1,12 +1,10 @@
 import "../sdk-config.ts";
-import { Bytes, Crypto, ObserverGroup } from "@matter/main";
+import { Crypto, ObserverGroup } from "@matter/main";
 import { BasicInformationClient } from "@matter/main/behaviors/basic-information";
-import { BridgedDeviceBasicInformationClient } from "@matter/main/behaviors/bridged-device-basic-information";
 import {
     ClientCacheBuffer,
     type ClientNode,
     type CommissioningClient,
-    type Endpoint,
     EndpointLifecycle,
     NodeConnectionState,
     type ServerNode,
@@ -14,10 +12,8 @@ import {
 import { ManualPairingCodeCodec, NodeId as SdkNodeId, type QrCodeData, QrPairingCodeCodec } from "@matter/main/types";
 
 import { ValidationError } from "@nedalto/contract/common/errors.ts";
-import { type NodeId, parseNodeId, toNodeId } from "@nedalto/contract/common/ids.ts";
-import { NAME_MAX_BYTES } from "@nedalto/contract/common/names.ts";
+import { type EndpointId, type NodeId, parseNodeId, toNodeId } from "@nedalto/contract/common/ids.ts";
 import type { DeviceEventBus } from "@nedalto/contract/device-events.ts";
-import type { DeviceEndpoint } from "@nedalto/contract/endpoint/types.ts";
 import type { Logger } from "@nedalto/contract/logger/ports.ts";
 import { NodeNotFoundError } from "@nedalto/contract/node/errors.ts";
 import type { NodeGateway } from "@nedalto/contract/node/ports.ts";
@@ -25,6 +21,7 @@ import type { NodeConnection, NodeInfo } from "@nedalto/contract/node/types.ts";
 
 import { endpointIdOf, isExposed, nodeIdOf, peerOf } from "../addressing.ts";
 import { classifyCommissioningError, classifyDecommissioningError } from "../classify.ts";
+import { deviceNameOf } from "../naming.ts";
 import { normalizeInteger } from "../normalize.ts";
 
 const QR_PREFIX = "MT:";
@@ -57,37 +54,6 @@ const invalidSetupCode = (message: string, cause?: unknown): ValidationError =>
         cause,
         issues: [{ path: "setupCode", message: `setupCode ${message}` }],
     });
-
-const nonBlank = (value: string | undefined): string | undefined => value?.trim() || undefined;
-
-// The label of the nearest endpoint, from `endpoint` up, whose Bridged Device Basic Information gives one, so that the
-// outlets of a bridged power strip take the name of the strip; otherwise that of the node.
-function labelOf(peer: ClientNode, endpoint: Endpoint): string {
-    for (
-        let current: Endpoint | undefined = endpoint;
-        current !== undefined && current !== peer;
-        current = current.owner
-    ) {
-        if (current.behaviors.has(BridgedDeviceBasicInformationClient)) {
-            const bridged = current.stateOf(BridgedDeviceBasicInformationClient);
-            const name = nonBlank(bridged.nodeLabel) ?? nonBlank(bridged.productName);
-            if (name !== undefined) {
-                return name;
-            }
-        }
-    }
-    const basic = peer.stateOf(BasicInformationClient);
-    return nonBlank(basic.nodeLabel) ?? nonBlank(basic.productName) ?? "Matter Device";
-}
-
-// The name that the hub gives the endpoint, until a client renames it: its label, cut to the bytes of UTF-8 that a name
-// holds and without the white space that the cut can leave at its end.
-// A label holds no more (Matter Core 1.6.1 §7.19.2.40 counts a character string in octets of UTF-8, and NodeLabel holds
-// at most 32 in @matter/model 0.18.2), but a device can report a longer one: @matter/types 0.18.2 checks the length of
-// a string it decodes only when it cuts it at a U+001F (`TlvString.js`), and @matter/node 0.18.2 keeps what a peer
-// reports without checking it (`DatasourceCache.js`).
-const defaultName = (peer: ClientNode, endpoint: Endpoint): string =>
-    Bytes.truncateUtf8(labelOf(peer, endpoint), NAME_MAX_BYTES).trimEnd();
 
 /** The `NodeGateway` over the peers of the controller node, which reports what it notices of them on `bus`. */
 export class MatterNodeGateway implements NodeGateway {
@@ -190,7 +156,7 @@ export class MatterNodeGateway implements NodeGateway {
             id: nodeId,
             matterId: normalizeInteger(parseNodeId(nodeId)),
             commissionedAt: peer.state.commissioning.commissionedAt ?? null,
-            label: basic.nodeLabel ?? "",
+            deviceName: deviceNameOf(peer, peer),
             vendorName: basic.vendorName,
             productName: basic.productName,
             vendorId: basic.vendorId,
@@ -201,16 +167,14 @@ export class MatterNodeGateway implements NodeGateway {
         };
     }
 
-    endpointsOf(nodeId: NodeId): readonly DeviceEndpoint[] | null {
+    endpointsOf(nodeId: NodeId): readonly EndpointId[] | null {
         const peer = this.#peer(nodeId);
         if (!peer.lifecycle.isSeeded) {
             return null;
         }
         // @matter/node 0.18.2: `endpoints` indexes the whole tree, unlike `parts`, which holds only the direct children
         // and would miss what a bridge exposes.
-        return peer.endpoints
-            .filter(isExposed)
-            .map((endpoint) => ({ nodeId, number: endpoint.number, name: defaultName(peer, endpoint) }));
+        return peer.endpoints.filter(isExposed).map((endpoint) => endpointIdOf(nodeId, endpoint));
     }
 
     #observePeer(peer: ClientNode): void {

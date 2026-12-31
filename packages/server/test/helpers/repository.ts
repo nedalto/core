@@ -1,7 +1,7 @@
-import { type EndpointId, type NodeId, type RoomId, toEndpointId, toRoomId } from "@nedalto/contract/common/ids.ts";
+import { type EndpointId, type NodeId, parseEndpointId, type RoomId, toRoomId } from "@nedalto/contract/common/ids.ts";
 import { EndpointNotFoundError } from "@nedalto/contract/endpoint/errors.ts";
 import type { EndpointRepository } from "@nedalto/contract/endpoint/ports.ts";
-import type { DeviceEndpoint, EndpointRecord } from "@nedalto/contract/endpoint/types.ts";
+import type { EndpointRecord } from "@nedalto/contract/endpoint/types.ts";
 import { NodeNotFoundError } from "@nedalto/contract/node/errors.ts";
 import type { NodeRepository } from "@nedalto/contract/node/ports.ts";
 import type { NodeRecord } from "@nedalto/contract/node/types.ts";
@@ -143,11 +143,11 @@ export class MemoryEndpointRepository implements EndpointRepository {
         return [...this.records.values()].filter((record) => record.nodeId === nodeId);
     }
 
-    create({ nodeId, number, name }: DeviceEndpoint): EndpointRecord {
+    create(id: EndpointId): EndpointRecord {
         this.failures.check("create");
         this.onCreate?.();
-        const record = { id: toEndpointId(nodeId, number), nodeId, number, name, roomId: null };
-        this.records.set(record.id, record);
+        const record = { id, ...parseEndpointId(id), name: null, roomId: null };
+        this.records.set(id, record);
         return record;
     }
 

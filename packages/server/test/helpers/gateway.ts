@@ -1,7 +1,7 @@
 import type { EndpointId, NodeId } from "@nedalto/contract/common/ids.ts";
 import { EndpointNotFoundError } from "@nedalto/contract/endpoint/errors.ts";
 import type { EndpointGateway } from "@nedalto/contract/endpoint/ports.ts";
-import type { AttributeValue, DeviceEndpoint, EndpointShape } from "@nedalto/contract/endpoint/types.ts";
+import type { AttributeValue, EndpointShape } from "@nedalto/contract/endpoint/types.ts";
 import { NodeNotFoundError } from "@nedalto/contract/node/errors.ts";
 import type { NodeGateway } from "@nedalto/contract/node/ports.ts";
 import type { NodeConnection, NodeInfo } from "@nedalto/contract/node/types.ts";
@@ -31,7 +31,7 @@ export class FakeNodeGateway implements NodeGateway {
      * What `endpointsOf` answers for each node that the controller has, which `list` gives: `null` until the controller
      * reads its structure.
      */
-    readonly endpoints = new Map<NodeId, readonly DeviceEndpoint[] | null>();
+    readonly endpoints = new Map<NodeId, readonly EndpointId[] | null>();
 
     async commission(setupCode: string): Promise<NodeId> {
         this.commissionCalls.push(setupCode);
@@ -72,7 +72,7 @@ export class FakeNodeGateway implements NodeGateway {
         return info;
     }
 
-    endpointsOf(nodeId: NodeId): readonly DeviceEndpoint[] | null {
+    endpointsOf(nodeId: NodeId): readonly EndpointId[] | null {
         const endpoints = this.endpoints.get(nodeId);
         if (endpoints === undefined) {
             throw new NodeNotFoundError(nodeId);

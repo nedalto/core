@@ -55,17 +55,18 @@ export interface ClientEventMap {
 
     /**
      * The device of the endpoint gave it other clusters, attributes or accepted commands, or another device type, as an
-     * update of its firmware may do: `endpoint` is all of it, which takes the place of what the client has.
+     * update of its firmware may do, or took another name: `endpoint` is all of it, which takes the place of what the
+     * client has.
      */
     "endpoint:shape-changed": {
         readonly endpoint: EndpointState;
         readonly timestamp: number;
     };
 
-    /** An endpoint was renamed. */
+    /** A client gave the endpoint a name, or cleared the one it had with `null`. */
     "endpoint:renamed": {
         readonly endpointId: EndpointId;
-        readonly name: string;
+        readonly name: string | null;
         readonly timestamp: number;
     };
 

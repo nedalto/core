@@ -8,15 +8,11 @@ export interface EndpointRecord {
 
     /** The Matter endpoint number, unique within its node. */
     readonly number: number;
-    readonly name: string;
+
+    /** The name that a client gave it, or `null` while it has none. */
+    readonly name: string | null;
     readonly roomId: RoomId | null;
 }
-
-/**
- * An endpoint as the device has it: its node, its number and the name the hub gives it by default.
- * It is what the Matter controller finds, stored or not, and what `EndpointRepository.create` stores.
- */
-export type DeviceEndpoint = Pick<EndpointRecord, "nodeId" | "number" | "name">;
 
 /** The value of an attribute, the fields of a command or its response. */
 export type AttributeValue = WireValue;
@@ -45,6 +41,12 @@ export interface ClusterState {
 
 /** What the Matter network knows about an endpoint. */
 export interface EndpointShape {
+    /**
+     * The name of the device it belongs to: its label or, without one, the label or the name of its product.
+     * `null` when the device gives none.
+     */
+    readonly deviceName: string | null;
+
     /** The endpoint this one hangs from, or `null` when it hangs from the root of the node. */
     readonly parentId: EndpointId | null;
 

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { describe, test } from "node:test";
 
-import { toNodeId } from "@nedalto/contract/common/ids.ts";
+import { toEndpointId, toNodeId } from "@nedalto/contract/common/ids.ts";
 import { NodeNotFoundError } from "@nedalto/contract/node/errors.ts";
 
 import { createSqliteDatabase } from "../../src/database.ts";
@@ -81,8 +81,8 @@ describe("SqliteNodeRepository", () => {
         const { node, endpoint } = await openDatabase(context);
         const removed = node.create(toNodeId(1n));
         const kept = node.create(toNodeId(2n));
-        endpoint.create({ nodeId: removed.id, number: 1, name: "Light" });
-        const keptEndpoint = endpoint.create({ nodeId: kept.id, number: 1, name: "Lamp" });
+        endpoint.create(toEndpointId(removed.id, 1));
+        const keptEndpoint = endpoint.create(toEndpointId(kept.id, 1));
 
         node.delete(removed.id);
 

@@ -1,5 +1,4 @@
-import type { NodeId } from "../common/ids.ts";
-import type { DeviceEndpoint } from "../endpoint/types.ts";
+import type { EndpointId, NodeId } from "../common/ids.ts";
 import type { NodeConnection, NodeInfo, NodeRecord } from "./types.ts";
 
 /** Persistence of nodes. */
@@ -64,5 +63,5 @@ export interface NodeGateway {
      *
      * Throws `NodeNotFoundError` for an unknown node.
      */
-    endpointsOf(nodeId: NodeId): readonly DeviceEndpoint[] | null;
+    endpointsOf(nodeId: NodeId): readonly EndpointId[] | null;
 }

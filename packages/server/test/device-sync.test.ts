@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { toNodeId } from "@nedalto/contract/common/ids.ts";
+import { toEndpointId, toNodeId } from "@nedalto/contract/common/ids.ts";
 import type { EndpointShape } from "@nedalto/contract/endpoint/types.ts";
 
 import { createDeviceSync } from "../src/device-sync.ts";
 import { RecordingBus } from "./helpers/bus.ts";
-import { LIGHT_SHAPE, lightOf, recordOf, stateOf } from "./helpers/fixtures.ts";
+import { LIGHT_SHAPE, recordOf, stateOf } from "./helpers/fixtures.ts";
 import { FakeEndpointGateway, FakeNodeGateway } from "./helpers/gateway.ts";
 import { RecordingLogger } from "./helpers/logger.ts";
 import { MemoryEndpointRepository, MemoryNodeRepository } from "./helpers/repository.ts";
@@ -14,10 +14,10 @@ import { RecordingTransactor } from "./helpers/transactor.ts";
 
 const NODE = toNodeId(10n);
 const OTHER = toNodeId(11n);
-const KEPT = lightOf(NODE, 1);
-const GONE = lightOf(NODE, 2);
-const NEW = lightOf(NODE, 3);
-const NEW_SHAPE: EndpointShape = { ...LIGHT_SHAPE, parentId: recordOf(KEPT).id };
+const KEPT = toEndpointId(NODE, 1);
+const GONE = toEndpointId(NODE, 2);
+const NEW = toEndpointId(NODE, 3);
+const NEW_SHAPE: EndpointShape = { ...LIGHT_SHAPE, parentId: KEPT };
 const DIMMABLE_SHAPE: EndpointShape = {
     ...LIGHT_SHAPE,
     clusters: [...LIGHT_SHAPE.clusters, { id: 8, attributes: [{ id: 0, value: 254 }], acceptedCommands: [0] }],
@@ -36,10 +36,9 @@ function setup() {
     endpointRepository.create(KEPT);
     endpointRepository.create(GONE);
     nodeGateway.endpoints.set(NODE, [KEPT, GONE]);
-    for (const endpoint of [KEPT, GONE]) {
-        endpointGateway.shapes.set(recordOf(endpoint).id, LIGHT_SHAPE);
-    }
-    endpointGateway.shapes.set(recordOf(NEW).id, NEW_SHAPE);
+    endpointGateway.shapes.set(KEPT, LIGHT_SHAPE);
+    endpointGateway.shapes.set(GONE, LIGHT_SHAPE);
+    endpointGateway.shapes.set(NEW, NEW_SHAPE);
     const sync = createDeviceSync({
         logger,
         transactor,
@@ -62,7 +61,7 @@ describe("createDeviceSync", () => {
 
         assert.deepEqual([...endpointRepository.records.values()], [recordOf(KEPT), recordOf(NEW)]);
         assert.deepEqual(bus.emitted, [
-            { name: "endpoint:removed", payload: { endpointId: recordOf(GONE).id, timestamp: 1_000 } },
+            { name: "endpoint:removed", payload: { endpointId: GONE, timestamp: 1_000 } },
             { name: "endpoint:added", payload: { endpoint: stateOf(recordOf(NEW), NEW_SHAPE), timestamp: 1_000 } },
         ]);
     });
@@ -143,7 +142,7 @@ describe("createDeviceSync", () => {
         assert.deepEqual(inTransactionWhenEmitted, [false, false]);
         assert.deepEqual([...endpointRepository.records.values()], [recordOf(KEPT), recordOf(NEW)]);
         assert.deepEqual(bus.emitted, [
-            { name: "endpoint:removed", payload: { endpointId: recordOf(GONE).id, timestamp: 1_000 } },
+            { name: "endpoint:removed", payload: { endpointId: GONE, timestamp: 1_000 } },
             { name: "endpoint:added", payload: { endpoint: stateOf(recordOf(NEW), NEW_SHAPE), timestamp: 1_000 } },
         ]);
     });
@@ -192,16 +191,15 @@ describe("createDeviceSync", () => {
     test("acts on no notice about a node or an endpoint that the database does not have, as those of a commissioning", async () => {
         const { bus, transactor, nodeGateway, endpointGateway, sync } = setup();
         await sync.start();
-        const light = lightOf(OTHER, 1);
-        const lightId = recordOf(light).id;
+        const light = toEndpointId(OTHER, 1);
         nodeGateway.endpoints.set(OTHER, [light]);
-        endpointGateway.shapes.set(lightId, LIGHT_SHAPE);
+        endpointGateway.shapes.set(light, LIGHT_SHAPE);
 
         bus.notify("$node:connection-changed", { nodeId: OTHER, connection: "connected" });
         bus.notify("$node:endpoints-changed", { nodeId: OTHER });
         bus.notify("$node:deleted", { nodeId: OTHER });
-        bus.notify("$endpoint:shape-changed", { endpointId: lightId });
-        bus.notify("$endpoint:attribute-changed", { endpointId: lightId, clusterId: 6, attributeId: 0, value: true });
+        bus.notify("$endpoint:shape-changed", { endpointId: light });
+        bus.notify("$endpoint:attribute-changed", { endpointId: light, clusterId: 6, attributeId: 0, value: true });
 
         assert.equal(transactor.runs, 0);
         assert.deepEqual(bus.emitted, []);
@@ -226,7 +224,7 @@ describe("createDeviceSync", () => {
         context.mock.timers.enable({ apis: ["Date"], now: 1_000 });
         const { bus, sync } = setup();
         await sync.start();
-        const change = { endpointId: recordOf(KEPT).id, clusterId: 6, attributeId: 0, value: false };
+        const change = { endpointId: KEPT, clusterId: 6, attributeId: 0, value: false };
 
         bus.notify("$endpoint:attribute-changed", change);
 
@@ -239,16 +237,15 @@ describe("createDeviceSync", () => {
         context.mock.timers.enable({ apis: ["Date"], now: 1_000 });
         const { bus, endpointGateway, endpointRepository, sync } = setup();
         await sync.start();
-        const kept = recordOf(KEPT);
-        endpointGateway.shapes.set(kept.id, DIMMABLE_SHAPE);
-        endpointRepository.setName(kept.id, "Desk");
+        endpointGateway.shapes.set(KEPT, DIMMABLE_SHAPE);
+        endpointRepository.setName(KEPT, "Desk");
 
-        bus.notify("$endpoint:shape-changed", { endpointId: kept.id });
+        bus.notify("$endpoint:shape-changed", { endpointId: KEPT });
 
         assert.deepEqual(bus.emitted, [
             {
                 name: "endpoint:shape-changed",
-                payload: { endpoint: stateOf({ ...kept, name: "Desk" }, DIMMABLE_SHAPE), timestamp: 1_000 },
+                payload: { endpoint: stateOf({ ...recordOf(KEPT), name: "Desk" }, DIMMABLE_SHAPE), timestamp: 1_000 },
             },
         ]);
     });

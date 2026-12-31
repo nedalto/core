@@ -3,20 +3,13 @@ import assert from "node:assert/strict";
 import { describe, type TestContext, test } from "node:test";
 
 import { MemoryStorageDriver, ObserverGroup, VendorId } from "@matter/main";
-import {
-    BridgedDeviceBasicInformationBehavior,
-    BridgedDeviceBasicInformationServer,
-} from "@matter/main/behaviors/bridged-device-basic-information";
 import { LevelControlServer } from "@matter/main/behaviors/level-control";
-import { OnOffLightDevice } from "@matter/main/devices/on-off-light";
-import { OnOffPlugInUnitDevice } from "@matter/main/devices/on-off-plug-in-unit";
-import { BridgedNodeEndpoint } from "@matter/main/endpoints/bridged-node";
-import { Endpoint, EndpointLifecycle, NodeConnectionState, type ServerNode } from "@matter/main/node";
+import { EndpointLifecycle, NodeConnectionState, type ServerNode } from "@matter/main/node";
 import { FabricManager } from "@matter/main/protocol";
 import { CommissioningFlowType, NodeId as SdkNodeId, QrPairingCodeCodec } from "@matter/main/types";
 
 import { ValidationError } from "@nedalto/contract/common/errors.ts";
-import { type NodeId, parseNodeId, toEndpointId, toNodeId } from "@nedalto/contract/common/ids.ts";
+import { type NodeId, parseEndpointId, parseNodeId, toEndpointId, toNodeId } from "@nedalto/contract/common/ids.ts";
 import {
     DecommissioningRejectedError,
     NodeNotFoundError,
@@ -87,31 +80,6 @@ async function gatewayOverPeer<T extends TestDevice>(t: TestContext, start: (net
     return { target, peer, nodeId: toNodeId(address.nodeId), bus, gateway, nextChange };
 }
 
-// Has a bridge gain `endpoint` and resolves with the names that endpointsOf then gives, by endpoint number.
-async function namesAfterAdding(t: TestContext, endpoint: Endpoint) {
-    const network = new TestNetwork(t);
-    const bridge = await network.startBridge();
-    const { controller, bus } = await network.startController();
-    const nodeId = await controller.node.commission(bridge.manualCode);
-    const endpoints = controller.node.endpointsOf(nodeId) ?? [];
-    const gained = bus.next(
-        "$node:endpoints-changed",
-        () => (controller.node.endpointsOf(nodeId)?.length ?? 0) > endpoints.length + endpoint.parts.size,
-    );
-    await bridge.add(endpoint);
-    await gained;
-    return new Map(controller.node.endpointsOf(nodeId)?.map(({ number, name }) => [number, name]));
-}
-
-// @matter/main 0.18.2: the server behavior refuses the cluster below a bridged device, and the base behavior
-// does not, which is how a device could have it at two levels of one chain.
-const bridgedOutlet = (id: string, number: number, nodeLabel?: string): Endpoint =>
-    new Endpoint(OnOffPlugInUnitDevice.with(BridgedDeviceBasicInformationBehavior), {
-        id,
-        number,
-        bridgedDeviceBasicInformation: { nodeLabel, uniqueId: id, reachable: true },
-    });
-
 // The peers of `server` with no address, which are devices it discovered and never commissioned.
 const discovered = (server: ServerNode) => [...server.peers].filter((peer) => peer.peerAddress === undefined);
 // The node of each event on `bus`, once each.
@@ -145,7 +113,7 @@ describe("MatterNodeGateway", () => {
         const nodeId = await controller.node.commission(manualCode);
 
         // Endpoint 0 holds the administration of the node, so the light is never it.
-        assert.deepEqual(controller.node.endpointsOf(nodeId), [{ nodeId, number: 1, name: "Test Light" }]);
+        assert.deepEqual(controller.node.endpointsOf(nodeId), [toEndpointId(nodeId, 1)]);
         assert.equal(controller.node.getInfo(nodeId)?.id, nodeId);
     });
 
@@ -210,107 +178,6 @@ describe("MatterNodeGateway", () => {
         const nodeId = await controller.node.commission(qrCode);
 
         assert.equal(controller.node.endpointsOf(nodeId)?.length, 1);
-    });
-
-    const nameCases = [
-        { title: "the label of the node", device: { nodeLabel: "Kitchen light" }, expected: "Kitchen light" },
-        {
-            title: "the product name of the node when its label is blank",
-            device: { nodeLabel: "   " },
-            expected: "Test Light",
-        },
-        {
-            title: "a fallback when the product name is blank too",
-            device: { nodeLabel: "", productName: "   " },
-            expected: "Matter Device",
-        },
-        {
-            title: "the label of the node, cut to the bytes that a name holds",
-            device: { nodeLabel: "é".repeat(20) },
-            expected: "é".repeat(16),
-        },
-        {
-            title: "the label of the node, cut before a character that does not fit whole",
-            device: { nodeLabel: `${"a".repeat(30)}💡` },
-            expected: "a".repeat(30),
-        },
-        {
-            title: "the label of the node, without the white space that the cut leaves at its end",
-            device: { nodeLabel: `${"a".repeat(31)} bulb` },
-            expected: "a".repeat(31),
-        },
-    ];
-    for (const { title, device, expected } of nameCases) {
-        test(`commission names an endpoint with no bridged information after ${title}`, async (t) => {
-            const network = new TestNetwork(t);
-            const { manualCode } = await network.startDevice(device);
-            const { controller } = await network.startController();
-
-            const nodeId = await controller.node.commission(manualCode);
-
-            assert.deepEqual(
-                controller.node.endpointsOf(nodeId)?.map(({ name }) => name),
-                [expected],
-            );
-        });
-    }
-
-    test("commission names each bridged device after its own label, and the aggregator after the node", async (t) => {
-        const network = new TestNetwork(t);
-        const { manualCode } = await network.startBridge();
-        const { controller } = await network.startController();
-
-        const nodeId = await controller.node.commission(manualCode);
-
-        assert.deepEqual(
-            controller.node.endpointsOf(nodeId)?.map(({ number, name }) => [number, name]),
-            [
-                [1, "Test Bridge"],
-                [2, "light-1"],
-                [3, "light-2"],
-            ],
-        );
-    });
-
-    test("endpointsOf names a bridged device whose information has no name after the node", async (t) => {
-        const names = await namesAfterAdding(
-            t,
-            new Endpoint(OnOffLightDevice.with(BridgedDeviceBasicInformationServer), {
-                id: "unnamed",
-                number: 10,
-                bridgedDeviceBasicInformation: { uniqueId: "unnamed", reachable: true },
-            }),
-        );
-
-        assert.equal(names.get(10), "Test Bridge");
-    });
-
-    test("endpointsOf names the parts of a bridged device whose information has no name after the node", async (t) => {
-        const names = await namesAfterAdding(
-            t,
-            new Endpoint(BridgedNodeEndpoint.with(BridgedDeviceBasicInformationServer), {
-                id: "unnamed",
-                number: 10,
-                bridgedDeviceBasicInformation: { uniqueId: "unnamed", reachable: true },
-                parts: [new Endpoint(OnOffPlugInUnitDevice, { id: "unnamed-outlet", number: 11 })],
-            }),
-        );
-
-        assert.equal(names.get(11), "Test Bridge");
-    });
-
-    test("endpointsOf names a part with bridged information after its own name, or after its parent's without one", async (t) => {
-        const names = await namesAfterAdding(
-            t,
-            new Endpoint(BridgedNodeEndpoint.with(BridgedDeviceBasicInformationServer), {
-                id: "strip",
-                number: 10,
-                bridgedDeviceBasicInformation: { nodeLabel: "strip", uniqueId: "strip", reachable: true },
-                parts: [bridgedOutlet("named", 11, "named outlet"), bridgedOutlet("unnamed", 12)],
-            }),
-        );
-
-        assert.deepEqual([names.get(11), names.get(12)], ["named outlet", "strip"]);
     });
 
     test("commission throws ValidationError for a manual pairing code with a wrong check digit", async (t) => {
@@ -436,9 +303,9 @@ describe("MatterNodeGateway", () => {
         );
     });
 
-    test("getInfo returns what the device reports about itself", async (t) => {
+    test("getInfo returns what the device reports about itself, and its name as deviceNameOf gives it", async (t) => {
         const network = new TestNetwork(t);
-        const { manualCode } = await network.startDevice({ nodeLabel: "Kitchen light" });
+        const { manualCode } = await network.startDevice({ nodeLabel: "Kitchen light \0" });
         const { controller } = await network.startController();
         const before = Date.now();
         const nodeId = await controller.node.commission(manualCode);
@@ -452,7 +319,7 @@ describe("MatterNodeGateway", () => {
         assert.deepEqual(info, {
             id: nodeId,
             matterId: normalizeInteger(parseNodeId(nodeId)),
-            label: "Kitchen light",
+            deviceName: "Kitchen light",
             vendorName: "Nedalto Test",
             productName: "Test Light",
             vendorId: 0xfff1,
@@ -623,7 +490,7 @@ describe("MatterNodeGateway", () => {
 
         assert.equal(discoveredBefore, 1);
         assert.equal(discovered(second).length, 1);
-        assert.deepEqual(new Set(endpoints.map((endpoint) => endpoint.nodeId)), new Set([nodeId]));
+        assert.deepEqual(new Set(endpoints.map((id) => parseEndpointId(id).nodeId)), new Set([nodeId]));
         assert.deepEqual(nodeIdsOf(firstBus), new Set([nodeId]));
         assert.deepEqual(nodeIdsOf(secondBus), new Set([nodeId]));
         assert.throws(() => secondGateway.getInfo(UNKNOWN), isNotFound(UNKNOWN));
@@ -666,7 +533,7 @@ describe("MatterNodeGateway", () => {
 
         const light = await bridge.addLight("light-3");
 
-        assert.deepEqual(await listed, [...endpoints, { nodeId, number: light.number, name: "light-3" }]);
+        assert.deepEqual(await listed, [...endpoints, toEndpointId(nodeId, light.number)]);
     });
 
     test("reports a change of the endpoints when the bridge loses a light, which endpointsOf then leaves out", async (t) => {
@@ -710,23 +577,6 @@ describe("MatterNodeGateway", () => {
 
         assert.deepEqual(await storedAfter(() => bridge.addLight("light-3", 51)), [0, 1, 2, 3, 51]);
         assert.deepEqual(await storedAfter(() => bridge.device.endpoints.for(51).delete()), [0, 1, 2, 3]);
-    });
-
-    test("endpointsOf names the outlets of a bridged strip after the strip", async (t) => {
-        const network = new TestNetwork(t);
-        const bridge = await network.startBridge();
-        const { controller, bus } = await network.startController();
-        const nodeId = await controller.node.commission(bridge.manualCode);
-        const complete = bus.next(
-            "$node:endpoints-changed",
-            () => controller.node.endpointsOf(nodeId)?.some(({ number }) => number === 51) === true,
-        );
-
-        await bridge.addStrip("strip", [60, 50, 51]);
-        await complete;
-
-        const names = new Map(controller.node.endpointsOf(nodeId)?.map(({ number, name }) => [number, name]));
-        assert.deepEqual([names.get(60), names.get(50), names.get(51)], ["strip", "strip", "strip"]);
     });
 
     test("endpointsOf leaves out an endpoint that is installed and not ready yet", async (t) => {

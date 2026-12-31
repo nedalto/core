@@ -28,6 +28,7 @@ import type { AttributeState, AttributeValue, ClusterState, EndpointShape } from
 import { endpointIdOf, endpointOf, isExposed, nodeIdOf, type PeerEndpoint } from "../addressing.ts";
 import { atomically, type CommandOutcome } from "../atomic-write.ts";
 import { classifyAttributeStatus, classifyCommandStatus, classifyInteractionError } from "../classify.ts";
+import { deviceNameOf, renamedBy } from "../naming.ts";
 import { normalizeValue } from "../normalize.ts";
 import { invokeRequest, readRequest, writeRequest } from "../request.ts";
 
@@ -108,7 +109,7 @@ async function sendCommand(peer: ClientNode, request: Invoke & Limited): Promise
 
 /**
  * The `EndpointGateway` over the peers of the controller node, which reports on `bus` the changes of attributes, and of
- * the device type of an endpoint.
+ * the device type of an endpoint and the name of its device.
  */
 export class MatterEndpointGateway implements EndpointGateway {
     readonly #bus: DeviceEventBus;
@@ -131,7 +132,7 @@ export class MatterEndpointGateway implements EndpointGateway {
         });
     }
 
-    /** Stops reporting the changes of attributes and of device types. */
+    /** Stops reporting the changes of attributes, device types and names. */
     close(): void {
         this.#observers.close();
     }
@@ -259,6 +260,7 @@ export class MatterEndpointGateway implements EndpointGateway {
         });
         const parent = endpoint.owner;
         return {
+            deviceName: deviceNameOf(peer, endpoint),
             // The root of the node is not exposed, so what hangs from it has no parent to name. @matter/node 0.18.2
             // never reparents an endpoint, so one that a device moves without removing it keeps its old parent.
             parentId: parent === undefined || parent === peer ? null : endpointIdOf(nodeId, parent),
@@ -277,11 +279,18 @@ export class MatterEndpointGateway implements EndpointGateway {
         // @matter/node 0.18.2: `ownerOfType` compares only the device type, which the root of the controller shares
         // with that of a peer.
         const peer = endpoint.ownerOfType(ClientNode.RootEndpoint);
-        if (!(peer instanceof ClientNode) || peer.lifecycle.isGone || !isExposed(endpoint)) {
+        if (!(peer instanceof ClientNode) || peer.lifecycle.isGone) {
             return;
         }
         const nodeId = nodeIdOf(peer);
         if (nodeId === undefined) {
+            return;
+        }
+        // The root of the node is not exposed, but it names the endpoints that are not of a bridged device.
+        for (const renamed of renamedBy(peer, change).filter(isExposed)) {
+            this.#bus.emit("$endpoint:shape-changed", { endpointId: endpointIdOf(nodeId, renamed) });
+        }
+        if (!isExposed(endpoint)) {
             return;
         }
         const endpointId = endpointIdOf(nodeId, endpoint);

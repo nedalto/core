@@ -1,21 +1,21 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { toNodeId } from "@nedalto/contract/common/ids.ts";
+import { toEndpointId, toNodeId } from "@nedalto/contract/common/ids.ts";
 import { CommissioningFailedError, NodeNotFoundError, NodeUnreachableError } from "@nedalto/contract/node/errors.ts";
 
 import { NodeUseCase } from "../../src/use-cases/node.ts";
 import { EndpointView } from "../../src/views/endpoint.ts";
 import { RecordingBus } from "../helpers/bus.ts";
-import { LIGHT_SHAPE, lightOf, recordOf, stateOf } from "../helpers/fixtures.ts";
+import { LIGHT_SHAPE, recordOf, stateOf } from "../helpers/fixtures.ts";
 import { FakeEndpointGateway, FakeNodeGateway } from "../helpers/gateway.ts";
 import { RecordingLogger } from "../helpers/logger.ts";
 import { MemoryEndpointRepository, MemoryNodeRepository } from "../helpers/repository.ts";
 import { RecordingTransactor } from "../helpers/transactor.ts";
 
 const NODE = toNodeId(10n);
-const FIRST = lightOf(NODE, 1);
-const SECOND = lightOf(NODE, 2);
+const FIRST = toEndpointId(NODE, 1);
+const SECOND = toEndpointId(NODE, 2);
 const SETUP_CODE = "34970112332";
 
 function setup() {
@@ -28,8 +28,8 @@ function setup() {
     nodeGateway.commissioned = NODE;
     nodeGateway.endpoints.set(NODE, [FIRST, SECOND]);
     const endpointGateway = new FakeEndpointGateway();
-    endpointGateway.shapes.set(recordOf(FIRST).id, LIGHT_SHAPE);
-    endpointGateway.shapes.set(recordOf(SECOND).id, LIGHT_SHAPE);
+    endpointGateway.shapes.set(FIRST, LIGHT_SHAPE);
+    endpointGateway.shapes.set(SECOND, LIGHT_SHAPE);
     const useCase = new NodeUseCase({
         logger,
         transactor,
@@ -112,7 +112,7 @@ describe("NodeUseCase", () => {
     test("commission leaves an endpoint that the controller does not expose out of node:added, and warns", async (context) => {
         context.mock.timers.enable({ apis: ["Date"], now: 1_000 });
         const { bus, endpointGateway, logger, useCase } = setup();
-        endpointGateway.shapes.delete(recordOf(SECOND).id);
+        endpointGateway.shapes.delete(SECOND);
 
         await useCase.commission(SETUP_CODE);
 

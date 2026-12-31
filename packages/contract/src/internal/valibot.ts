@@ -2,7 +2,6 @@ import * as v from "valibot";
 
 import { ValidationError } from "../common/errors.ts";
 import { type EndpointId, isEndpointId, isNodeId, isRoomId, type NodeId, type RoomId } from "../common/ids.ts";
-import { NAME_MAX_BYTES } from "../common/names.ts";
 
 export const nodeIdSchema = v.custom<NodeId>(isNodeId, "must be a node id");
 
@@ -11,15 +10,16 @@ export const endpointIdSchema = v.custom<EndpointId>(isEndpointId, "must be an e
 export const roomIdSchema = v.custom<RoomId>(isRoomId, "must be a room id");
 
 /**
- * A name holds what a Matter label holds, since the default names of endpoints come from labels: Matter Core 1.6.1
- * §7.19.2.40 makes a character string UTF-8 octets and forbids producing one with U+001F, and NodeLabel holds at
- * most 32 (@matter/model 0.18.2). A blank name counts as none, as a blank label does for the node gateway.
+ * A name holds what a Matter label holds, so that the label of a device is a valid name: Matter Core 1.6.1 §7.19.2.40
+ * makes a character string UTF-8 octets and forbids producing one with U+001F, and NodeLabel holds at most 32
+ * (@matter/model 0.18.2).
  */
 export const nameSchema = v.pipe(
     v.string(),
-    v.check((name) => name.trim() !== "", "name must not be blank"),
+    v.trim(),
+    v.nonEmpty("name must not be blank"),
     v.check((name) => name.isWellFormed(), "name must be valid Unicode"),
-    v.maxBytes(NAME_MAX_BYTES, `name must be at most ${NAME_MAX_BYTES} bytes in UTF-8`),
+    v.maxBytes(32, "name must be at most 32 bytes in UTF-8"),
     v.excludes("\u001f", "name must not contain U+001F"),
 );
 

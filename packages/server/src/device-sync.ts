@@ -149,26 +149,25 @@ class DeviceSync implements Lifecycle {
     // announces both, with no `await` from the write to the emit: no change of an attribute of an endpoint it stores
     // comes before its `endpoint:added`.
     #reconcile(nodeId: NodeId): void {
-        const found = this.#nodeGateway.endpointsOf(nodeId);
+        const endpointIds = this.#nodeGateway.endpointsOf(nodeId);
         // The controller has not read the structure of the node yet, and reports it when it has.
-        if (found === null) {
+        if (endpointIds === null) {
             return;
         }
-        const stored = this.#endpointRepository.findByNode(nodeId);
-        const foundNumbers = new Set(found.map(({ number }) => number));
-        const storedNumbers = new Set(stored.map(({ number }) => number));
-        const removed = stored.filter(({ number }) => !foundNumbers.has(number));
-        const added = found.filter(({ number }) => !storedNumbers.has(number));
-        if (removed.length === 0 && added.length === 0) {
+        const found = new Set(endpointIds);
+        const stored = new Set(this.#endpointRepository.findByNode(nodeId).map(({ id }) => id));
+        const removed = stored.difference(found);
+        const added = found.difference(stored);
+        if (removed.size === 0 && added.size === 0) {
             return;
         }
         const records = this.#transactor.run(() => {
-            for (const { id } of removed) {
+            for (const id of removed) {
                 this.#endpointRepository.delete(id);
             }
-            return added.map((endpoint) => this.#endpointRepository.create(endpoint));
+            return [...added].map((id) => this.#endpointRepository.create(id));
         });
-        for (const { id } of removed) {
+        for (const id of removed) {
             this.#bus.emit("endpoint:removed", { endpointId: id, timestamp: Date.now() });
         }
         for (const record of records) {

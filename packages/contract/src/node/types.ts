@@ -32,8 +32,8 @@ export interface NodeInfo {
     /** Epoch milliseconds of the commissioning, or `null` when the node does not report it. */
     readonly commissionedAt: number | null;
 
-    /** The label any administrator of the node may set; empty when there is none. */
-    readonly label: string;
+    /** The name of the device, by the rule of `EndpointShape.deviceName`. */
+    readonly deviceName: string | null;
 
     readonly vendorName: string;
     readonly productName: string;

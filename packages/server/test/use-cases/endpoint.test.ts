@@ -7,14 +7,13 @@ import { RoomNotFoundError } from "@nedalto/contract/room/errors.ts";
 
 import { EndpointUseCase } from "../../src/use-cases/endpoint.ts";
 import { RecordingBus } from "../helpers/bus.ts";
-import { lightOf } from "../helpers/fixtures.ts";
 import { MemoryEndpointRepository, MemoryRoomRepository } from "../helpers/repository.ts";
 
 const NODE = toNodeId(10n);
 
 function setup() {
     const endpointRepository = new MemoryEndpointRepository();
-    const light = endpointRepository.create(lightOf(NODE, 1));
+    const light = endpointRepository.create(toEndpointId(NODE, 1));
     const roomRepository = new MemoryRoomRepository();
     const kitchen = roomRepository.create("Kitchen");
     const bus = new RecordingBus();
@@ -29,15 +28,19 @@ function setup() {
 }
 
 describe("EndpointUseCase", () => {
-    test("rename stores the name and emits endpoint:renamed", (context) => {
+    test("rename stores the name, or clears it with null, and emits endpoint:renamed", (context) => {
         context.mock.timers.enable({ apis: ["Date"], now: 1_000 });
         const { endpointRepository, light, bus, useCase } = setup();
 
         useCase.rename(light.id, "Lamp");
-
         assert.equal(endpointRepository.records.get(light.id)?.name, "Lamp");
+
+        useCase.rename(light.id, null);
+        assert.equal(endpointRepository.records.get(light.id)?.name, null);
+
         assert.deepEqual(bus.emitted, [
             { name: "endpoint:renamed", payload: { endpointId: light.id, name: "Lamp", timestamp: 1_000 } },
+            { name: "endpoint:renamed", payload: { endpointId: light.id, name: null, timestamp: 1_000 } },
         ]);
     });
 

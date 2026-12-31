@@ -29,7 +29,7 @@ export const MIGRATIONS: readonly Migration[] = [
                 CREATE TABLE endpoints (
                     node_id TEXT NOT NULL REFERENCES nodes(id) ON DELETE CASCADE,
                     number  INTEGER NOT NULL,
-                    name    TEXT NOT NULL,
+                    name    TEXT,
                     room_id INTEGER REFERENCES rooms(id) ON DELETE SET NULL,
                     PRIMARY KEY (node_id, number)
                 ) STRICT, WITHOUT ROWID;
