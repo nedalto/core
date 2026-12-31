@@ -1,21 +1,20 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { toNodeId } from "@nedalto/contract/common/ids.ts";
+import { toEndpointId, toNodeId } from "@nedalto/contract/common/ids.ts";
 
 import { endpointHandlers } from "../../src/handlers/endpoint.ts";
 import { EndpointUseCase } from "../../src/use-cases/endpoint.ts";
 import { EndpointView } from "../../src/views/endpoint.ts";
 import { RecordingBus } from "../helpers/bus.ts";
 import { isValidationError } from "../helpers/errors.ts";
-import { lightOf } from "../helpers/fixtures.ts";
 import { FakeEndpointGateway } from "../helpers/gateway.ts";
 import { RecordingLogger } from "../helpers/logger.ts";
 import { MemoryEndpointRepository, MemoryRoomRepository } from "../helpers/repository.ts";
 
 function setup() {
     const endpointRepository = new MemoryEndpointRepository();
-    const light = endpointRepository.create(lightOf(toNodeId(10n), 1));
+    const light = endpointRepository.create(toEndpointId(toNodeId(10n), 1));
     const roomRepository = new MemoryRoomRepository();
     const kitchen = roomRepository.create("Kitchen");
     const endpointGateway = new FakeEndpointGateway();

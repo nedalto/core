@@ -35,7 +35,7 @@ An operation still unanswered at 15 s, counting the three requests of an atomic 
 The 5 s between the two leave a device that wakes at the end of its wait time to answer.
 
 **What it reports.**
-The changes of the attributes of exposed endpoints, and of the device type of an endpoint, which @matter/node 0.18.2 does not report as a change of its structure, as notices ([0007](0007-device-notices-and-client-events-on-one-bus.md)).
+The changes of the attributes of exposed endpoints, and of the device type of an endpoint and the name of its device, which @matter/node 0.18.2 does not report as changes of its structure, as notices ([0007](0007-device-notices-and-client-events-on-one-bus.md)).
 An attribute that the device does not list is left out, as it is of `describe`: @matter/node 0.18.2 gives a mandatory one a value even so.
 
 ## Alternatives

@@ -1,13 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { type EndpointId, type NodeId, toEndpointId, toNodeId } from "@nedalto/contract/common/ids.ts";
+import { type EndpointId, toEndpointId, toNodeId } from "@nedalto/contract/common/ids.ts";
 import { EndpointNotFoundError } from "@nedalto/contract/endpoint/errors.ts";
-import type { DeviceEndpoint } from "@nedalto/contract/endpoint/types.ts";
 
 import { openDatabase } from "../helpers/database.ts";
-
-const deviceEndpoint = (nodeId: NodeId, number: number, name = "Light"): DeviceEndpoint => ({ nodeId, number, name });
 
 const isEndpointNotFound =
     (id: EndpointId) =>
@@ -15,13 +12,13 @@ const isEndpointNotFound =
         error instanceof EndpointNotFoundError && error.code === "NOT_FOUND_ERROR" && error.data.endpointId === id;
 
 describe("SqliteEndpointRepository", () => {
-    test("creates the endpoint without a room and returns it as stored", async (context) => {
+    test("creates the endpoint without a name or a room and returns it as stored", async (context) => {
         const { node, endpoint } = await openDatabase(context);
         const { id: nodeId } = node.create(toNodeId(1n));
 
-        const created = endpoint.create(deviceEndpoint(nodeId, 2));
+        const created = endpoint.create(toEndpointId(nodeId, 2));
 
-        assert.deepEqual(created, { id: toEndpointId(nodeId, 2), nodeId, number: 2, name: "Light", roomId: null });
+        assert.deepEqual(created, { id: toEndpointId(nodeId, 2), nodeId, number: 2, name: null, roomId: null });
         assert.deepEqual(endpoint.findById(created.id), created);
     });
 
@@ -35,9 +32,9 @@ describe("SqliteEndpointRepository", () => {
         const { node, endpoint } = await openDatabase(context);
         const { id: nodeId } = node.create(toNodeId(1n));
         const { id: otherId } = node.create(toNodeId(2n));
-        const second = endpoint.create(deviceEndpoint(nodeId, 2, "A"));
-        const first = endpoint.create(deviceEndpoint(nodeId, 1, "B"));
-        endpoint.create(deviceEndpoint(otherId, 1));
+        const second = endpoint.create(toEndpointId(nodeId, 2));
+        const first = endpoint.create(toEndpointId(nodeId, 1));
+        endpoint.create(toEndpointId(otherId, 1));
 
         assert.deepEqual(endpoint.findByNode(nodeId), [first, second]);
     });
@@ -46,12 +43,8 @@ describe("SqliteEndpointRepository", () => {
         const { node, endpoint } = await openDatabase(context);
         const { id: secondNode } = node.create(toNodeId(2n));
         const { id: firstNode } = node.create(toNodeId(1n));
-        // Created and named against the expected order, so neither can pass for the query's.
-        const expected = [
-            deviceEndpoint(firstNode, 1, "C"),
-            deviceEndpoint(firstNode, 2, "B"),
-            deviceEndpoint(secondNode, 1, "A"),
-        ]
+        // Created against the expected order, so it cannot pass for the query's.
+        const expected = [toEndpointId(firstNode, 1), toEndpointId(firstNode, 2), toEndpointId(secondNode, 1)]
             .toReversed()
             .map((created) => endpoint.create(created))
             .toReversed();
@@ -63,7 +56,7 @@ describe("SqliteEndpointRepository", () => {
         const { endpoint } = await openDatabase(context);
 
         // 787 is SQLITE_CONSTRAINT_FOREIGNKEY.
-        assert.throws(() => endpoint.create(deviceEndpoint(toNodeId(1n), 1)), {
+        assert.throws(() => endpoint.create(toEndpointId(toNodeId(1n), 1)), {
             code: "ERR_SQLITE_ERROR",
             errcode: 787,
         });
@@ -72,10 +65,10 @@ describe("SqliteEndpointRepository", () => {
     test("refuses a second endpoint with the same number on a node", async (context) => {
         const { node, endpoint } = await openDatabase(context);
         const { id: nodeId } = node.create(toNodeId(1n));
-        endpoint.create(deviceEndpoint(nodeId, 1));
+        endpoint.create(toEndpointId(nodeId, 1));
 
         // 1555 is SQLITE_CONSTRAINT_PRIMARYKEY.
-        assert.throws(() => endpoint.create(deviceEndpoint(nodeId, 1)), { code: "ERR_SQLITE_ERROR", errcode: 1555 });
+        assert.throws(() => endpoint.create(toEndpointId(nodeId, 1)), { code: "ERR_SQLITE_ERROR", errcode: 1555 });
     });
 
     test("accepts the same number on different nodes", async (context) => {
@@ -83,29 +76,31 @@ describe("SqliteEndpointRepository", () => {
         const { id: firstId } = node.create(toNodeId(1n));
         const { id: secondId } = node.create(toNodeId(2n));
 
-        endpoint.create(deviceEndpoint(firstId, 1));
-        endpoint.create(deviceEndpoint(secondId, 1));
+        endpoint.create(toEndpointId(firstId, 1));
+        endpoint.create(toEndpointId(secondId, 1));
 
         assert.equal(endpoint.findAll().length, 2);
     });
 
-    test("setName replaces the name and leaves the rest alone", async (context) => {
+    test("setName gives the endpoint a name and clears it with null, leaving the rest alone", async (context) => {
         const { node, room, endpoint } = await openDatabase(context);
         const { id: nodeId } = node.create(toNodeId(1n));
         const kitchen = room.create("Kitchen");
-        const created = endpoint.create(deviceEndpoint(nodeId, 1, "Old"));
+        const created = endpoint.create(toEndpointId(nodeId, 1));
         endpoint.setRoom(created.id, kitchen.id);
 
         endpoint.setName(created.id, "New");
-
         assert.deepEqual(endpoint.findById(created.id), { ...created, name: "New", roomId: kitchen.id });
+
+        endpoint.setName(created.id, null);
+        assert.deepEqual(endpoint.findById(created.id), { ...created, name: null, roomId: kitchen.id });
     });
 
     test("setRoom assigns the room and clears it with null", async (context) => {
         const { node, room, endpoint } = await openDatabase(context);
         const { id: nodeId } = node.create(toNodeId(1n));
         const kitchen = room.create("Kitchen");
-        const created = endpoint.create(deviceEndpoint(nodeId, 1));
+        const created = endpoint.create(toEndpointId(nodeId, 1));
 
         endpoint.setRoom(created.id, kitchen.id);
         assert.equal(endpoint.findById(created.id)?.roomId, kitchen.id);
@@ -117,8 +112,8 @@ describe("SqliteEndpointRepository", () => {
     test("delete removes the endpoint and leaves its node and the other endpoints alone", async (context) => {
         const { node, endpoint } = await openDatabase(context);
         const created = node.create(toNodeId(1n));
-        const removed = endpoint.create(deviceEndpoint(created.id, 1));
-        const kept = endpoint.create(deviceEndpoint(created.id, 2));
+        const removed = endpoint.create(toEndpointId(created.id, 1));
+        const kept = endpoint.create(toEndpointId(created.id, 2));
 
         endpoint.delete(removed.id);
 

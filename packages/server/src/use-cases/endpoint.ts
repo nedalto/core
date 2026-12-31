@@ -23,7 +23,7 @@ export class EndpointUseCase {
     }
 
     /** Throws `EndpointNotFoundError` if the endpoint does not exist. */
-    rename(id: EndpointId, name: string): void {
+    rename(id: EndpointId, name: string | null): void {
         this.#endpointRepository.setName(id, name);
         this.#bus.emit("endpoint:renamed", { endpointId: id, name, timestamp: Date.now() });
     }

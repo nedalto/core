@@ -46,7 +46,7 @@ export function toEndpointRecord(row: Row): EndpointRecord {
         id: toEndpointId(nodeId, number),
         nodeId,
         number,
-        name: row.name as string,
+        name: row.name as string | null,
         roomId: row.room_id === null ? null : toRoomId(row.room_id as number),
     };
 }

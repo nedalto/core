@@ -65,8 +65,16 @@ A name, as `room.add`, `room.setName` and `endpoint.setName` take it, holds what
 - It does not contain U+001F (Information Separator 1), which Matter reserves.
 
 A name that breaks one of these rules is invalid params.
-The hub keeps a valid name as it is given, without trimming or normalizing it.
-Every name that the hub sends keeps these rules too, the default name of an endpoint included, which the hub takes from its device and cuts to 32 bytes.
+The hub removes the white space at the ends of a name before it checks it, and keeps the rest as it is given, without normalizing it.
+
+An endpoint has two names, each `null` while there is none:
+
+- `name` is the one that a client gives it with `endpoint.setName`, which clears it with `null`.
+- `deviceName` is the one of the device that it belongs to: its label, such as the name that the user gives it in the app of its bridge, or else the label or the name of its product.
+  The outlets of a power strip share it.
+  The hub gives it as the device reports it, without NULs or the white space at its ends, so it can break the rules above.
+
+A client shows `name`, or else `deviceName`, or else one of its own, such as the name of the device type.
 
 ## Errors
 
@@ -186,17 +194,17 @@ A connection that subscribes again gets a new snapshot, and goes on receiving ea
 A client gets no event about a node or an endpoint before the snapshot or the event that gives it, nor after the event that removes it.
 
 `endpoint:added` and `endpoint:removed` tell of a change in the structure of a device, such as a bridge that gains or loses a device, whether the hub sees it live or learns it when the device connects again.
-`endpoint:added` carries the endpoint as `node:added` does, with `roomId: null` and the default name.
+`endpoint:added` carries the endpoint as `node:added` does, with `name` and `roomId` at `null`.
 They are not sent when a node is commissioned or removed: `node:added` carries the endpoints of the node, and with `node:removed` the client discards them.
 The `node:added` of a node whose structure the hub has not read yet carries no endpoints, and they come later with `endpoint:added`.
 It is a node whose device stopped answering as it joined, or one that the hub finds in the Matter storage as it starts.
 An endpoint does not get `endpoint:room-changed` when it is removed: its name and room go with it.
 
-`endpoint:shape-changed` carries the whole endpoint when its device gives it other clusters, attributes or accepted commands, or another device type, as an update of its firmware may do.
+`endpoint:shape-changed` carries the whole endpoint when its device gives it other clusters, attributes or accepted commands, or another device type, as an update of its firmware may do, or when the device takes another name, as when the user renames it in the app of its bridge.
 One update can bring several, each with the whole endpoint as the hub knows it then.
-The client puts each in place of what it has of the endpoint, whose name and room stay as they were.
-An endpoint can come with no clusters and `deviceType: null` when its device names it before reporting anything of it, and `endpoint:shape-changed` brings them if the device reports them later.
-A device that names an endpoint it does not have never reports them.
+The client puts each in place of what it has of the endpoint, whose `name` and room stay as they were.
+An endpoint can come with no clusters and `deviceType: null` when its device lists it before reporting anything of it, and `endpoint:shape-changed` brings them if the device reports them later.
+A device that lists an endpoint it does not have never reports them.
 
 `node:removed` also comes with no request of a client, when the device leaves the fabric of the hub, as it does when another ecosystem removes the hub from it.
 The hub learns it only while it is connected to the device: a node whose device left at another time stays in the hub, and `node.decommission` with `force` removes it.

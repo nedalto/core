@@ -91,12 +91,15 @@ describe("validateInvokeParams", () => {
 });
 
 describe("validateSetNameParams", () => {
-    test("returns the id and the name", () => {
+    test("returns the name, or null to clear the one that the endpoint has", () => {
         assert.deepEqual(validateSetNameParams({ id: ID, name: "Lamp" }), { id: ID, name: "Lamp" });
+        assert.deepEqual(validateSetNameParams({ id: ID, name: null }), { id: ID, name: null });
     });
 
-    test("rejects a name that is not valid, as rooms do", () => {
-        assert.deepEqual(rejectedPaths(validateSetNameParams, { id: ID, name: " " }), ["name"]);
+    test("rejects a name that is missing or not valid", () => {
+        for (const params of [{ id: ID }, { id: ID, name: " " }]) {
+            assert.deepEqual(rejectedPaths(validateSetNameParams, params), ["name"], JSON.stringify(params));
+        }
     });
 });
 

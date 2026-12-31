@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { type RoomId, toNodeId, toRoomId } from "@nedalto/contract/common/ids.ts";
+import { type RoomId, toEndpointId, toNodeId, toRoomId } from "@nedalto/contract/common/ids.ts";
 import { RoomNotFoundError } from "@nedalto/contract/room/errors.ts";
 
 import { openDatabase } from "../helpers/database.ts";
@@ -80,7 +80,7 @@ describe("SqliteRoomRepository", () => {
         const { node, endpoint, room } = await openDatabase(context);
         const { id: nodeId } = node.create(toNodeId(1n));
         const kitchen = room.create("Kitchen");
-        const created = endpoint.create({ nodeId, number: 1, name: "Light" });
+        const created = endpoint.create(toEndpointId(nodeId, 1));
         endpoint.setRoom(created.id, kitchen.id);
 
         room.delete(kitchen.id);

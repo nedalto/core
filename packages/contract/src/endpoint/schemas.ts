@@ -35,7 +35,7 @@ const invokeParamsSchema = v.strictObject({
     commandId: elementIdSchema,
     args: v.optional(attributeValueSchema),
 });
-const setNameParamsSchema = v.strictObject({ id: endpointIdSchema, name: nameSchema });
+const setNameParamsSchema = v.strictObject({ id: endpointIdSchema, name: v.nullable(nameSchema) });
 const setRoomParamsSchema = v.strictObject({ id: endpointIdSchema, roomId: v.nullable(roomIdSchema) });
 
 export type EndpointGetParams = v.InferOutput<typeof getParamsSchema>;

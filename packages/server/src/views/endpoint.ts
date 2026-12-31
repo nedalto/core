@@ -68,7 +68,7 @@ export class EndpointView {
             throw error;
         }
         const { id, nodeId, number, name, roomId } = record;
-        const { parentId, deviceType, clusters } = shape;
-        return { id, nodeId, number, name, roomId, parentId, deviceType, clusters };
+        const { deviceName, parentId, deviceType, clusters } = shape;
+        return { id, nodeId, number, name, roomId, deviceName, parentId, deviceType, clusters };
     }
 }

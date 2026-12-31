@@ -37,10 +37,14 @@ describe("nameSchema", () => {
         assert.equal(accepts("Kit\u001fchen"), false);
     });
 
-    test("returns the name as it is, without normalizing or trimming it", () => {
-        for (const name of ["é", " Kitchen "]) {
-            assert.equal(parseOrThrow(nameSchema, name), name);
-        }
+    test("returns the name without the white space at its ends, which takes no bytes of it", () => {
+        const name = "a".repeat(32);
+
+        assert.equal(parseOrThrow(nameSchema, ` ${name}\n`), name);
+    });
+
+    test("returns the name without normalizing it", () => {
+        assert.equal(parseOrThrow(nameSchema, "e\u0301"), "e\u0301");
     });
 });
 

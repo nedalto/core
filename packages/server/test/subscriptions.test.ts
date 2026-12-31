@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
 import { InternalError } from "@nedalto/contract/common/errors.ts";
-import { toNodeId, toRoomId } from "@nedalto/contract/common/ids.ts";
+import { toEndpointId, toNodeId, toRoomId } from "@nedalto/contract/common/ids.ts";
 import { JsonRpcErrorCode } from "@nedalto/contract/server/types.ts";
 
-import { LIGHT_SHAPE, lightOf, stateOf } from "./helpers/fixtures.ts";
+import { LIGHT_SHAPE, stateOf } from "./helpers/fixtures.ts";
 import { startTransport } from "./helpers/transport.ts";
 
 const KITCHEN = { id: toRoomId(7), name: "Kitchen" };
@@ -16,7 +16,7 @@ describe("Subscriptions", () => {
         const { connect, nodeRepository, endpointRepository, roomRepository, nodeGateway, endpointGateway } =
             await startTransport(context);
         const node = nodeRepository.create(toNodeId(10n));
-        const light = endpointRepository.create(lightOf(node.id, 1));
+        const light = endpointRepository.create(toEndpointId(node.id, 1));
         endpointGateway.shapes.set(light.id, LIGHT_SHAPE);
         nodeGateway.connections.set(node.id, "connected");
         const kitchen = roomRepository.create("Kitchen");

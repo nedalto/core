@@ -30,8 +30,8 @@ export type DeviceEventMap = Prefixed<{
     };
 
     /**
-     * The endpoint gained or lost a cluster, or an attribute or an accepted command of one, or changed its device type:
-     * `EndpointGateway.describe` gives its new shape.
+     * The endpoint gained or lost a cluster, or an attribute or an accepted command of one, or changed its device type,
+     * or its device took another name: `EndpointGateway.describe` gives its new shape.
      */
     "$endpoint:shape-changed": {
         readonly endpointId: EndpointId;

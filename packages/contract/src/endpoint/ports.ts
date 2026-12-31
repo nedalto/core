@@ -1,5 +1,5 @@
 import type { EndpointId, NodeId, RoomId } from "../common/ids.ts";
-import type { AttributeValue, DeviceEndpoint, EndpointRecord, EndpointShape } from "./types.ts";
+import type { AttributeValue, EndpointRecord, EndpointShape } from "./types.ts";
 
 /** Persistence of endpoints. */
 export interface EndpointRepository {
@@ -8,10 +8,13 @@ export interface EndpointRepository {
     findByNode(nodeId: NodeId): EndpointRecord[];
 
     /** Its node must already be stored. */
-    create(endpoint: DeviceEndpoint): EndpointRecord;
+    create(id: EndpointId): EndpointRecord;
 
-    /** Throws `EndpointNotFoundError` if the endpoint does not exist. */
-    setName(id: EndpointId, name: string): void;
+    /**
+     * Sets the name, or clears it with `null`.
+     * Throws `EndpointNotFoundError` if the endpoint does not exist.
+     */
+    setName(id: EndpointId, name: string | null): void;
 
     /**
      * Assigns the room, which must exist, or clears it with `null`.

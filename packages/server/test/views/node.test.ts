@@ -18,7 +18,7 @@ const INFO: NodeInfo = {
     id: ONLINE,
     matterId: 10,
     commissionedAt: null,
-    label: "",
+    deviceName: "Lamp",
     vendorName: "Acme",
     productName: "Lamp",
     vendorId: 0xfff1,

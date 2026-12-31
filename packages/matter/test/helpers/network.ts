@@ -18,7 +18,6 @@ import {
     StorageService,
     VendorId,
 } from "@matter/main";
-import { BasicInformationServer } from "@matter/main/behaviors/basic-information";
 import { BridgedDeviceBasicInformationServer } from "@matter/main/behaviors/bridged-device-basic-information";
 import { OnOffLightDevice } from "@matter/main/devices/on-off-light";
 import { OnOffPlugInUnitDevice } from "@matter/main/devices/on-off-plug-in-unit";
@@ -62,12 +61,6 @@ export interface TestController {
     readonly controller: MatterController;
     readonly bus: RecordingBus;
 }
-
-// The root of a device that reports a longer label than Basic Information allows (32 bytes in @matter/model 0.18.2),
-// of up to 64 bytes.
-const LongLabelRoot = ServerNode.RootEndpoint.with(
-    BasicInformationServer.alter({ attributes: { nodeLabel: { max: 64 } } }),
-);
 
 /** Resolves once the node of the controller is connected, which it is not yet when its commissioning returns. */
 export async function untilConnected({ controller, bus }: TestController, nodeId: NodeId): Promise<void> {
@@ -216,8 +209,8 @@ export class TestNetwork {
     }
 
     /** A started on/off light, closed when the test ends. */
-    async startDevice({ nodeLabel = "", productName = "Test Light" } = {}): Promise<TestDevice> {
-        return this.#startNode({ nodeLabel, productName }, (device) => device.add(OnOffLightDevice));
+    async startDevice({ nodeLabel = "" } = {}): Promise<TestDevice> {
+        return this.#startNode({ nodeLabel, productName: "Test Light" }, (device) => device.add(OnOffLightDevice));
     }
 
     /**
@@ -265,7 +258,7 @@ export class TestNetwork {
         populate: (device: ServerNode) => Promise<unknown>,
     ): Promise<TestDevice> {
         const index = this.#hosts + 1;
-        const device = await ServerNode.create(LongLabelRoot, {
+        const device = await ServerNode.create(ServerNode.RootEndpoint, {
             environment: this.environment(),
             id: `device-${index}`,
             // Distinct per device, so that they do not answer each other's discovery.

@@ -73,7 +73,7 @@ export class NodeUseCase {
         const endpoints = this.#nodeGateway.endpointsOf(nodeId) ?? [];
         const records = this.#transactor.run(() => {
             this.#nodeRepository.create(nodeId);
-            return endpoints.map((endpoint) => this.#endpointRepository.create(endpoint));
+            return endpoints.map((id) => this.#endpointRepository.create(id));
         });
         this.#bus.emit("node:added", {
             node: { id: nodeId, connection: this.#nodeGateway.connectionOf(nodeId) },

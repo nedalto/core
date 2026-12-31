@@ -3,8 +3,12 @@ import assert from "node:assert/strict";
 import { describe, type TestContext, test } from "node:test";
 
 import { type Environment, MockNetwork, Network, Seconds, Timestamp, VendorId } from "@matter/main";
+import { BasicInformationServer } from "@matter/main/behaviors/basic-information";
 import { BindingServer } from "@matter/main/behaviors/binding";
-import { BridgedDeviceBasicInformationBehavior } from "@matter/main/behaviors/bridged-device-basic-information";
+import {
+    BridgedDeviceBasicInformationBehavior,
+    BridgedDeviceBasicInformationServer,
+} from "@matter/main/behaviors/bridged-device-basic-information";
 import { CarbonDioxideConcentrationMeasurementServer } from "@matter/main/behaviors/carbon-dioxide-concentration-measurement";
 import { DescriptorServer } from "@matter/main/behaviors/descriptor";
 import { MessagesServer } from "@matter/main/behaviors/messages";
@@ -31,12 +35,14 @@ import {
     InteractionRejectedError,
 } from "@nedalto/contract/endpoint/errors.ts";
 import type { EndpointGateway } from "@nedalto/contract/endpoint/ports.ts";
+import type { EndpointShape } from "@nedalto/contract/endpoint/types.ts";
 
 import { nodeIdOf } from "../../src/addressing.ts";
 import { MatterEndpointGateway } from "../../src/gateways/endpoint.ts";
 import { RecordingBus } from "../helpers/bus.ts";
+import { changeOf } from "../helpers/change.ts";
 import { defer } from "../helpers/cleanup.ts";
-import { putToSleep, TestNetwork, untilConnected } from "../helpers/network.ts";
+import { putToSleep, type TestController, TestNetwork, untilConnected } from "../helpers/network.ts";
 import { holdTime, passTime } from "../helpers/time.ts";
 
 const ON_OFF = 0x06;
@@ -144,9 +150,9 @@ async function commissionLight(t: TestContext) {
     const { manualCode, device } = await network.startDevice();
     const started = await network.startController();
     const nodeId = await started.controller.node.commission(manualCode);
-    const [light] = started.controller.node.endpointsOf(nodeId) ?? [];
-    assert.ok(light !== undefined);
-    return { ...started, network, device, nodeId, endpointId: toEndpointId(nodeId, light.number) };
+    const [endpointId] = started.controller.node.endpointsOf(nodeId) ?? [];
+    assert.ok(endpointId !== undefined);
+    return { ...started, network, device, nodeId, endpointId };
 }
 
 // A Messages server that keeps each message it is asked to present, as a real one would show it.
@@ -316,6 +322,17 @@ async function startOn(
     return device;
 }
 
+// What `describe` gives of the endpoint while the next change of its shape is reported.
+const nextShapeOf = ({ controller, bus }: TestController, endpointId: EndpointId): Promise<EndpointShape> =>
+    new Promise((resolve) => {
+        const unsubscribe = bus.on("$endpoint:shape-changed", (change) => {
+            if (change.endpointId === endpointId) {
+                unsubscribe();
+                resolve(controller.endpoint.describe(endpointId));
+            }
+        });
+    });
+
 // What `describe` gives as the device type of endpoint 1 of a plug when the plug, started again as a light that lists
 // `deviceTypes` if given, reports the change of its list of device types.
 async function deviceTypeOnRestart(t: TestContext, deviceTypes?: readonly number[]): Promise<number | null> {
@@ -326,18 +343,11 @@ async function deviceTypeOnRestart(t: TestContext, deviceTypes?: readonly number
     const { manualPairingCode } = plug.state.commissioning.pairingCodes;
     const nodeId = await started.controller.node.commission(manualPairingCode);
     await untilConnected(started, nodeId);
-    const endpointId = toEndpointId(nodeId, 1);
-    const reported = new Promise<number | null>((resolve) => {
-        started.bus.on("$endpoint:shape-changed", (change) => {
-            if (change.endpointId === endpointId) {
-                resolve(started.controller.endpoint.describe(endpointId).deviceType);
-            }
-        });
-    });
+    const reported = nextShapeOf(started, toEndpointId(nodeId, 1));
     await plug.close();
     // In @matter/main 0.18.2 a light has the same clusters as a plug, so only its list of device types changes.
     await startOn(t, environment, OnOffLightDevice, deviceTypes);
-    return reported;
+    return (await reported).deviceType;
 }
 
 // A started controller that has commissioned a light whose device names an endpoint 9 it does not have, with the device
@@ -404,9 +414,7 @@ function serviceOf(endpoint: Endpoint): ChangeNotificationService {
 
 // Reports a change of `endpoint` as @matter/node 0.18.2 would.
 function reportChange(endpoint: Endpoint, behaviorId: string, properties?: string[]): void {
-    const behavior = endpoint.behaviors.supported[behaviorId];
-    assert.ok(behavior !== undefined);
-    serviceOf(endpoint).change.emit({ kind: "update", endpoint, behavior, version: 1, properties });
+    serviceOf(endpoint).change.emit(changeOf(endpoint, behaviorId, properties));
 }
 
 const attributeIdsOf = (bus: RecordingBus): unknown[] =>
@@ -943,8 +951,7 @@ describe("MatterEndpointGateway", () => {
         const { manualCode } = await network.startBridge();
         const { controller } = await network.startController();
         const nodeId = await controller.node.commission(manualCode);
-        const endpoints = controller.node.endpointsOf(nodeId) ?? [];
-        const [aggregator, ...lights] = endpoints.map(({ number }) => toEndpointId(nodeId, number));
+        const [aggregator, ...lights] = controller.node.endpointsOf(nodeId) ?? [];
         assert.ok(aggregator !== undefined);
         assert.equal(lights.length, 2);
 
@@ -960,9 +967,8 @@ describe("MatterEndpointGateway", () => {
         await bridge.addStrip("strip");
         const { controller } = await network.startController();
         const nodeId = await controller.node.commission(bridge.manualCode);
-        const endpoints = controller.node.endpointsOf(nodeId) ?? [];
         // The aggregator, the two lights, and then the strip with its outlets.
-        const [aggregator, , , strip, ...outlets] = endpoints.map(({ number }) => toEndpointId(nodeId, number));
+        const [aggregator, , , strip, ...outlets] = controller.node.endpointsOf(nodeId) ?? [];
         assert.ok(aggregator !== undefined && strip !== undefined);
         assert.equal(outlets.length, 2);
 
@@ -1105,6 +1111,42 @@ describe("MatterEndpointGateway", () => {
             { name: "$endpoint:shape-changed", payload: { endpointId: idOf(peer, 1) } },
             { name: "$endpoint:shape-changed", payload: { endpointId: idOf(peer, 1) } },
         ]);
+    });
+
+    test("describe gives the new name of a bridged light as soon as the change of its label is reported", async (t) => {
+        const network = new TestNetwork(t);
+        const bridge = await network.startBridge();
+        const light = await bridge.addLight("light-3");
+        const started = await network.startController();
+        const nodeId = await started.controller.node.commission(bridge.manualCode);
+        await untilConnected(started, nodeId);
+        const reported = nextShapeOf(started, toEndpointId(nodeId, light.number));
+
+        await light.setStateOf(BridgedDeviceBasicInformationServer, { nodeLabel: "Reading lamp" });
+
+        assert.equal((await reported).deviceName, "Reading lamp");
+    });
+
+    test("describe gives the new name of a light as soon as the change of the label of its node is reported", async (t) => {
+        const started = await commissionLight(t);
+        await untilConnected(started, started.nodeId);
+        const reported = nextShapeOf(started, started.endpointId);
+
+        await started.device.setStateOf(BasicInformationServer, { nodeLabel: "Reading lamp" });
+
+        assert.equal((await reported).deviceName, "Reading lamp");
+    });
+
+    test("reports a change of the shape of a light whose node changes its label, and nothing of the root", async (t) => {
+        const network = new TestNetwork(t);
+        const { manualCode } = await network.startDevice();
+        const peer = await network.peer(manualCode);
+        const bus = new RecordingBus();
+        gatewayOver(t, peer, bus);
+
+        reportChange(peer, "basicInformation", ["nodeLabel"]);
+
+        assert.deepEqual(bus.emitted, [{ name: "$endpoint:shape-changed", payload: { endpointId: idOf(peer, 1) } }]);
     });
 
     test("reports null for a value that a device reports as NaN", async (t) => {

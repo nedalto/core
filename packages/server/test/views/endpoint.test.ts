@@ -5,7 +5,7 @@ import { toEndpointId, toNodeId, toRoomId } from "@nedalto/contract/common/ids.t
 import { EndpointNotFoundError } from "@nedalto/contract/endpoint/errors.ts";
 
 import { EndpointView } from "../../src/views/endpoint.ts";
-import { LIGHT_SHAPE, lightOf, stateOf } from "../helpers/fixtures.ts";
+import { LIGHT_SHAPE, stateOf } from "../helpers/fixtures.ts";
 import { FakeEndpointGateway } from "../helpers/gateway.ts";
 import { RecordingLogger } from "../helpers/logger.ts";
 import { MemoryEndpointRepository } from "../helpers/repository.ts";
@@ -24,8 +24,8 @@ class FailingGateway extends FakeEndpointGateway {
 function setup(endpointGateway = new FakeEndpointGateway()) {
     const logger = new RecordingLogger();
     const endpointRepository = new MemoryEndpointRepository();
-    const described = endpointRepository.create(lightOf(NODE, 1));
-    const hidden = endpointRepository.create(lightOf(NODE, 2));
+    const described = endpointRepository.create(toEndpointId(NODE, 1));
+    const hidden = endpointRepository.create(toEndpointId(NODE, 2));
     endpointGateway.shapes.set(described.id, LIGHT_SHAPE);
     return { logger, described, hidden, view: new EndpointView({ logger, endpointRepository, endpointGateway }) };
 }
