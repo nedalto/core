@@ -19,7 +19,7 @@ function normalizeObject(value: object | null): AttributeValue {
         return null;
     }
     if (value instanceof Uint8Array) {
-        return { $bytes: Buffer.from(value.buffer, value.byteOffset, value.byteLength).toString("hex") };
+        return { $bytes: value.toHex() };
     }
     if (Array.isArray(value)) {
         // oxlint-disable-next-line eslint/no-use-before-define -- normalizeValue calls this function
@@ -107,7 +107,7 @@ function denormalize(value: AttributeValue, path: string, depth: number): unknow
             return integer >= MIN_SAFE && integer <= MAX_SAFE ? Number(integer) : integer;
         }
         if (isTaggedBytes(value)) {
-            return new Uint8Array(Buffer.from(value.$bytes, "hex"));
+            return Uint8Array.fromHex(value.$bytes);
         }
         throw invalid(path, `${path} holds a key that starts with $ and is not a valid tag`);
     }

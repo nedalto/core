@@ -292,8 +292,7 @@ describe("classifyDecommissioningError", () => {
 
         const error = await (async () => {
             try {
-                for await (const _ of peer.interaction.read(request)) {
-                }
+                await Array.fromAsync(peer.interaction.read(request));
             } catch (thrown) {
                 return thrown;
             }
