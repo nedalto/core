@@ -38,7 +38,7 @@
     "@nedalto/matter": "*",
     "@nedalto/server": "*",
     "@types/node": "^26.6.12",
-    "rolldown": "^1.5.1"
+    "rolldown": "^1.6.0"
   },
   "engines": {
     "node": ">=26.13.0"
