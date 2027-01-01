@@ -22,7 +22,7 @@ import { OnOffPlugInUnitDevice } from "@matter/main/devices/on-off-plug-in-unit"
 import { ThermostatDevice } from "@matter/main/devices/thermostat";
 import { BridgedNodeEndpoint } from "@matter/main/endpoints/bridged-node";
 import { EventModel } from "@matter/main/model";
-import { ChangeNotificationService, type ClientNode, Endpoint, ServerNode } from "@matter/main/node";
+import { type ClientNode, Endpoint, ServerNode } from "@matter/main/node";
 import { DeviceTypeId, EndpointNumber, EventNumber, Priority, Status, StatusResponseError } from "@matter/main/types";
 
 import { ValidationError } from "@nedalto/contract/common/errors.ts";
@@ -40,7 +40,7 @@ import type { EndpointShape } from "@nedalto/contract/endpoint/types.ts";
 import { nodeIdOf } from "../../src/addressing.ts";
 import { MatterEndpointGateway } from "../../src/gateways/endpoint.ts";
 import { RecordingBus } from "../helpers/bus.ts";
-import { changeOf } from "../helpers/change.ts";
+import { reportChange, serviceOf } from "../helpers/change.ts";
 import { defer } from "../helpers/cleanup.ts";
 import { putToSleep, type TestController, TestNetwork, untilConnected } from "../helpers/network.ts";
 import { holdTime, passTime } from "../helpers/time.ts";
@@ -402,19 +402,6 @@ async function startLightWithEmptyList(t: TestContext) {
         Object.assign(agent.get(OnOffServer).state, { attributeList: [] });
     });
     return { peer: await network.peer(bridge.manualCode), number: light.number };
-}
-
-function serviceOf(endpoint: Endpoint): ChangeNotificationService {
-    let root: Endpoint = endpoint;
-    while (root.owner !== undefined) {
-        root = root.owner;
-    }
-    return root.env.get(ChangeNotificationService);
-}
-
-// Reports a change of `endpoint` as @matter/node 0.18.2 would.
-function reportChange(endpoint: Endpoint, behaviorId: string, properties?: string[]): void {
-    serviceOf(endpoint).change.emit(changeOf(endpoint, behaviorId, properties));
 }
 
 const attributeIdsOf = (bus: RecordingBus): unknown[] =>

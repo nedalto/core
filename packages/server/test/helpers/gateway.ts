@@ -1,7 +1,7 @@
 import type { EndpointId, NodeId } from "@nedalto/contract/common/ids.ts";
 import { EndpointNotFoundError } from "@nedalto/contract/endpoint/errors.ts";
 import type { EndpointGateway } from "@nedalto/contract/endpoint/ports.ts";
-import type { AttributeValue, EndpointShape } from "@nedalto/contract/endpoint/types.ts";
+import type { AttributeValue, ClusterState, EndpointShape } from "@nedalto/contract/endpoint/types.ts";
 import { NodeNotFoundError } from "@nedalto/contract/node/errors.ts";
 import type { NodeGateway } from "@nedalto/contract/node/ports.ts";
 import type { NodeConnection, NodeInfo } from "@nedalto/contract/node/types.ts";
@@ -23,6 +23,7 @@ export class FakeNodeGateway implements NodeGateway {
     readonly commissionCalls: string[] = [];
     readonly decommissionCalls: { nodeId: NodeId; force: boolean | undefined }[] = [];
     readonly connections = new Map<NodeId, NodeConnection>();
+    readonly clusters = new Map<NodeId, readonly ClusterState[]>();
 
     /** What `getInfo` answers for each node it knows; any other node is unknown. */
     readonly infos = new Map<NodeId, NodeInfo | null>();
@@ -59,6 +60,10 @@ export class FakeNodeGateway implements NodeGateway {
 
     connectionOf(nodeId: NodeId): NodeConnection {
         return this.connections.get(nodeId) ?? "disconnected";
+    }
+
+    clustersOf(nodeId: NodeId): readonly ClusterState[] {
+        return this.clusters.get(nodeId) ?? [];
     }
 
     getInfo(nodeId: NodeId): NodeInfo | null {

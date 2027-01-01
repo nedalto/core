@@ -32,6 +32,24 @@ export interface ClientEventMap {
         readonly timestamp: number;
     };
 
+    /** An attribute of one of the `clusters` of the node took a new value. */
+    "node:attribute-changed": {
+        readonly nodeId: NodeId;
+        readonly clusterId: number;
+        readonly attributeId: number;
+        readonly value: AttributeValue;
+        readonly timestamp: number;
+    };
+
+    /**
+     * The device may have given the node other `clusters`, or other attributes in one, as an update of its firmware may
+     * do: `node` is all of it, which takes the place of what the client has.
+     */
+    "node:shape-changed": {
+        readonly node: NodeState;
+        readonly timestamp: number;
+    };
+
     /** A node that was already in the hub gained an endpoint, or got back one that it had lost. */
     "endpoint:added": {
         readonly endpoint: EndpointState;
@@ -104,6 +122,8 @@ const eventFlags = {
     "node:added": true,
     "node:removed": true,
     "node:connection-changed": true,
+    "node:attribute-changed": true,
+    "node:shape-changed": true,
     "endpoint:added": true,
     "endpoint:removed": true,
     "endpoint:attribute-changed": true,

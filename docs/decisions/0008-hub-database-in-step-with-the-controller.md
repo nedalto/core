@@ -20,6 +20,7 @@ The database is the record of the nodes and endpoints of the hub, and `DeviceSyn
 - When the endpoints of a node may have changed, it compares those that the controller has with those stored, stores the difference in one transaction, and then emits `endpoint:removed` and `endpoint:added`.
   Comparing is idempotent: each notice finds the difference that is left, also the one that an earlier notice failed to store.
 - When the shape of an endpoint changes (its clusters, their attributes or accepted commands, its device type, or the name of its device), it emits `endpoint:shape-changed` with the whole endpoint, which the client puts in place of its own.
+  When the clusters of a node may have changed ([0012](0012-administration-and-state-of-a-node.md)), `node:shape-changed` does the same with the node.
 - When the controller no longer has a node, it deletes the node and emits `node:removed`.
 
 At `start()`, it compares the endpoints of every stored node, and settles the nodes that only one of the two has:

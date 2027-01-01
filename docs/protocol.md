@@ -197,7 +197,7 @@ A client gets no event about a node or an endpoint before the snapshot or the ev
 They are not sent when a node is commissioned or removed: `node:added` carries the endpoints of the node, and with `node:removed` the client discards them.
 `endpoint:added` carries the endpoint as `node:added` does.
 A new one has `name` and `roomId` at `null`, and one that comes back, such as a device that its bridge had not loaded yet as it started, has those that it had.
-A node whose structure the hub has not read yet comes without endpoints, in its `node:added` or in a snapshot, and they come later with `endpoint:added`.
+A node whose structure the hub has not read yet comes without endpoints and with no `clusters`, in its `node:added` or in a snapshot, and they come later with `endpoint:added` and `node:shape-changed`.
 That happens when a device stops answering as it joins, and can happen after the hub dies, until the device connects.
 An endpoint does not get `endpoint:room-changed` when it is removed.
 
@@ -213,15 +213,27 @@ The hub learns it only while it is connected to the device: a node whose device 
 An endpoint does not get `endpoint:room-changed` when its room is removed.
 With `room:removed`, the client sets to `null` the `roomId` of the endpoints that were in that room.
 
+### Clusters of a node
+
+`clusters` of a node holds what its device reports for all of it, in the form of the clusters of an endpoint: its battery or supply (Power Source, `0x2F`) and its meters (Electrical Power Measurement, `0x90`, and Electrical Energy Measurement, `0x91`).
+A device can report them on an endpoint too, or only there, so a client looks for them in both places.
+Those of a bridge are its own, not of the devices behind it.
+
+`node:attribute-changed` and `node:shape-changed` are for them what `endpoint:attribute-changed` and `endpoint:shape-changed` are for an endpoint.
+`node:shape-changed` carries the whole node, whose `connection` stays as it was.
+It can also come with the same `clusters`, when the device changes something else of its root, which clients do not get.
+There is no request to read these clusters from the device, as `endpoint.read` does for those of an endpoint: a client has what the hub last learned of them.
+
 ### Connection of a node
 
 `connection` of a node says how the hub stands with it now, and `node:connection-changed` carries each new value:
 
 - `connected`: the hub has a session and a live subscription with the node, and its data is up to date.
+  Matter lets a device report no change of some attributes, such as the voltage of a battery (`0x0B` of Power Source), so the value of one of these can be old, on a node or on an endpoint.
   A device that disappears without notice, such as one that is unplugged, stays so until its subscription expires, which may take minutes, and meanwhile a request to it fails as `no-response`.
 - `reconnecting`: the hub is trying to recover the connection; it also appears when the hub starts, before the first connection, and in the `node:added` of a node that has just been commissioned.
 - `waiting-for-discovery`: the node seems to be offline, with no address left to try, and the hub waits for the device to announce itself on the network; a device that sleeps (an ICD of type LIT) also gets here when it does not check in on time.
-- `disconnected`: the hub is not trying, which does not mean that the device is off: it is starting or stopping, or its Matter storage no longer has the node, which then stays so, with none of its endpoints in the snapshot, until `node.decommission` removes it.
+- `disconnected`: the hub is not trying, which does not mean that the device is off: it is starting or stopping, or its Matter storage no longer has the node, which then stays so, with no `clusters` and none of its endpoints in the snapshot, until `node.decommission` removes it.
 
 The hub gives the value as it is, and how to present it is up to the client: for example, whether `reconnecting` counts as available or whether it waits before warning.
 A node that is not `connected` is not gone: it stays in `node.list` and in the snapshot until `node:removed`.

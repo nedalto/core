@@ -28,7 +28,7 @@ describe("Subscriptions", () => {
             jsonrpc: "2.0",
             id: 1,
             result: {
-                nodes: [{ id: node.id, connection: "connected" }],
+                nodes: [{ id: node.id, connection: "connected", clusters: [] }],
                 endpoints: [stateOf(light)],
                 rooms: [kitchen],
             },

@@ -23,8 +23,9 @@ function setup() {
     const nodeGateway = new FakeNodeGateway();
     const endpointGateway = new FakeEndpointGateway();
     const bus = new RecordingBus();
+    const nodeView = new NodeView({ logger, nodeRepository, nodeGateway });
     const handlers = nodeHandlers({
-        nodeView: new NodeView({ nodeRepository, nodeGateway }),
+        nodeView,
         nodeUseCase: new NodeUseCase({
             logger,
             transactor: new RecordingTransactor(),
@@ -32,6 +33,7 @@ function setup() {
             endpointRepository,
             nodeGateway,
             bus,
+            nodeView,
             endpointView: new EndpointView({ logger, endpointRepository, endpointGateway }),
         }),
     });

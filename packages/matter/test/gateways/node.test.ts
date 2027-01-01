@@ -3,10 +3,23 @@ import assert from "node:assert/strict";
 import { describe, type TestContext, test } from "node:test";
 
 import { ObserverGroup, VendorId } from "@matter/main";
+import { DescriptorServer } from "@matter/main/behaviors/descriptor";
+import { ElectricalEnergyMeasurementServer } from "@matter/main/behaviors/electrical-energy-measurement";
+import { ElectricalPowerMeasurementServer } from "@matter/main/behaviors/electrical-power-measurement";
 import { LevelControlServer } from "@matter/main/behaviors/level-control";
-import { EndpointLifecycle, NodeConnectionState, type ServerNode } from "@matter/main/node";
+import { PowerSourceBehavior } from "@matter/main/behaviors/power-source";
+import { ElectricalEnergyMeasurement } from "@matter/main/clusters/electrical-energy-measurement";
+import { ElectricalPowerMeasurement } from "@matter/main/clusters/electrical-power-measurement";
+import { PowerSource } from "@matter/main/clusters/power-source";
+import { type Endpoint, EndpointLifecycle, NodeConnectionState, type ServerNode } from "@matter/main/node";
 import { FabricManager } from "@matter/main/protocol";
-import { CommissioningFlowType, NodeId as SdkNodeId, QrPairingCodeCodec } from "@matter/main/types";
+import {
+    CommissioningFlowType,
+    EndpointNumber,
+    MeasurementType,
+    NodeId as SdkNodeId,
+    QrPairingCodeCodec,
+} from "@matter/main/types";
 
 import { ValidationError } from "@nedalto/contract/common/errors.ts";
 import { type NodeId, parseEndpointId, parseNodeId, toEndpointId, toNodeId } from "@nedalto/contract/common/ids.ts";
@@ -19,11 +32,19 @@ import {
 import { MatterNodeGateway, toNodeConnection } from "../../src/gateways/node.ts";
 import { normalizeInteger } from "../../src/normalize.ts";
 import { RecordingBus } from "../helpers/bus.ts";
+import { reportChange } from "../helpers/change.ts";
 import { QuietLogger } from "../helpers/logger.ts";
 import { type TestDevice, TestNetwork, untilConnected } from "../helpers/network.ts";
 import { holdTime, passTime } from "../helpers/time.ts";
 
 const UNKNOWN = toNodeId(0xdeadn);
+const POWER_SOURCE = 0x2f;
+const BAT_PERCENT_REMAINING = 0x0c;
+const ELECTRICAL_POWER_MEASUREMENT = 0x90;
+const ELECTRICAL_ENERGY_MEASUREMENT = 0x91;
+
+// @matter/node 0.18.2: its server cannot be added to a device that has started.
+const BatteryBehavior = PowerSourceBehavior.with("Battery");
 
 const isNotFound =
     (nodeId: NodeId) =>
@@ -47,6 +68,49 @@ const isInvalidSetupCode =
         assert.match(issue.message, message);
         return true;
     };
+
+// Gives `endpoint` a battery at 42 %, as an update of its firmware would once it is commissioned.
+function addBattery(endpoint: Endpoint): void {
+    endpoint.behaviors.require(BatteryBehavior, {
+        status: PowerSource.PowerSourceStatus.Active,
+        order: 0,
+        description: "Battery",
+        batPercentRemaining: 84,
+        batChargeLevel: PowerSource.BatChargeLevel.Ok,
+        batReplacementNeeded: false,
+        batReplaceability: PowerSource.BatReplaceability.UserReplaceable,
+        endpointList: [],
+    });
+}
+
+// A started light that runs on a battery, which it reports at its root.
+async function startBatteryLight(network: TestNetwork): Promise<TestDevice> {
+    const target = await network.startDevice();
+    addBattery(target.device);
+    return target;
+}
+
+const accuracyOf = (measurementType: MeasurementType) => ({
+    measurementType,
+    measured: true,
+    minMeasuredValue: 0,
+    maxMeasuredValue: 1_000_000,
+    accuracyRanges: [{ rangeMin: 0, rangeMax: 1_000_000, fixedMax: 1 }],
+});
+
+// Gives the root of `device` a meter of its power and one of its energy.
+function addMeters(device: ServerNode): void {
+    device.behaviors.require(ElectricalPowerMeasurementServer.with("AlternatingCurrent"), {
+        powerMode: ElectricalPowerMeasurement.PowerMode.Ac,
+        numberOfMeasurementTypes: 1,
+        accuracy: [accuracyOf(MeasurementType.ActivePower)],
+        activePower: 5_000,
+    });
+    device.behaviors.require(ElectricalEnergyMeasurementServer.with("ImportedEnergy", "CumulativeEnergy"), {
+        accuracy: accuracyOf(MeasurementType.ElectricalEnergy),
+        cumulativeEnergyImported: new ElectricalEnergyMeasurement.EnergyMeasurement({ energy: 7_000 }),
+    });
+}
 
 // A gateway built over a controller that has already commissioned the device and connected to it, as over the peers
 // restored from storage.
@@ -416,10 +480,11 @@ describe("MatterNodeGateway", () => {
     });
 
     test("reports nothing after close()", async (t) => {
-        const { target, bus, gateway, nextChange } = await gatewayOverPeer(t, (network) => network.startDevice());
+        const { target, peer, bus, gateway, nextChange } = await gatewayOverPeer(t, startBatteryLight);
         const changed = nextChange();
 
         gateway.close();
+        reportChange(peer, "powerSource");
         await target.device.close();
         await changed;
 
@@ -599,6 +664,111 @@ describe("MatterNodeGateway", () => {
         assert.deepEqual(await seeded, { nodeId });
         assert.equal(gateway.endpointsOf(nodeId).length, 1);
         assert.equal(gateway.getInfo(nodeId)?.id, nodeId);
+    });
+
+    test("clustersOf gives the battery and the meters that the device reports at its root, and nothing else of it", async (t) => {
+        const network = new TestNetwork(t);
+        const { device, manualCode } = await startBatteryLight(network);
+        addMeters(device);
+        const { controller } = await network.startController();
+        const nodeId = await controller.node.commission(manualCode);
+
+        const clusters = controller.node.clustersOf(nodeId);
+
+        assert.deepEqual(
+            clusters.map(({ id }) => id),
+            [POWER_SOURCE, ELECTRICAL_POWER_MEASUREMENT, ELECTRICAL_ENERGY_MEASUREMENT],
+        );
+        assert.deepEqual(
+            clusters[0]?.attributes.find(({ id }) => id === BAT_PERCENT_REMAINING),
+            { id: BAT_PERCENT_REMAINING, value: 84 },
+        );
+    });
+
+    test("clustersOf gives none for an unknown node", async (t) => {
+        const network = new TestNetwork(t);
+        const { controller } = await network.startController();
+
+        assert.deepEqual(controller.node.clustersOf(UNKNOWN), []);
+    });
+
+    test("reports one change of the shape of a node when it is seeded, with the connection as it was", async (t) => {
+        const network = new TestNetwork(t);
+        const { manualCode } = await startBatteryLight(network);
+        const peer = await network.peer(manualCode, { autoStateInitialize: false, autoSubscribe: false });
+        const bus = new RecordingBus();
+        const gateway = new MatterNodeGateway(new QuietLogger(), bus, peer.owner);
+        t.after(() => gateway.close());
+        const address = peer.peerAddress;
+        assert.ok(address !== undefined);
+        const nodeId = toNodeId(address.nodeId);
+        const changes: unknown[] = [];
+        bus.on("$node:connection-changed", ({ connection }) => changes.push(connection));
+        bus.on("$node:shape-changed", ({ nodeId: id }) =>
+            changes.push([id, gateway.connectionOf(id), gateway.clustersOf(id).map((cluster) => cluster.id)]),
+        );
+        const connected = bus.next("$node:connection-changed", ({ connection }) => connection === "connected");
+
+        await peer.set({ network: { autoSubscribe: true } });
+        await connected;
+
+        assert.deepEqual(changes, [[nodeId, "reconnecting", [POWER_SOURCE]], "connected"]);
+    });
+
+    test("clustersOf gives none, and no change of one is reported, while the node is not seeded", async (t) => {
+        const { peer, nodeId, bus, gateway } = await gatewayOverPeer(t, async (network) => {
+            const target = await startBatteryLight(network);
+            // @matter/node 0.18.2: a node is not seeded while its root names an endpoint of which nothing has come.
+            await target.device.setStateOf(DescriptorServer, { partsList: [EndpointNumber(1), EndpointNumber(9)] });
+            return target;
+        });
+        assert.ok(peer.behaviors.has("powerSource"));
+
+        reportChange(peer, "powerSource");
+
+        assert.deepEqual(gateway.clustersOf(nodeId), []);
+        assert.deepEqual(bus.emitted, []);
+    });
+
+    test("reports a change of the shape of a node whose device gains a battery, which clustersOf then has", async (t) => {
+        const { target, nodeId, bus, gateway } = await gatewayOverPeer(t, (network) => network.startDevice());
+        const changed = bus.next("$node:shape-changed", () => gateway.clustersOf(nodeId).length > 0);
+
+        addBattery(target.device);
+
+        assert.deepEqual(await changed, { nodeId });
+    });
+
+    test("reports the change of an attribute of the battery of a node", async (t) => {
+        const { target, nodeId, bus } = await gatewayOverPeer(t, startBatteryLight);
+        const changed = bus.next("$node:attribute-changed");
+
+        await target.device.setStateOf(BatteryBehavior, { batPercentRemaining: 20 });
+        await changed;
+
+        const payload = { nodeId, clusterId: POWER_SOURCE, attributeId: BAT_PERCENT_REMAINING, value: 20 };
+        assert.deepEqual(bus.emitted, [{ name: "$node:attribute-changed", payload }]);
+    });
+
+    test("reports no change of the battery of an endpoint as one of its node", async (t) => {
+        const { target, peer, bus } = await gatewayOverPeer(t, async (network) => {
+            const bridge = await network.startBridge();
+            const light = await bridge.addLight("battery");
+            addBattery(light);
+            return { ...bridge, number: light.number };
+        });
+
+        reportChange(peer.endpoints.for(target.number), "powerSource");
+
+        assert.deepEqual(bus.emitted, []);
+    });
+
+    test("reports no change of an attribute that administers the node", async (t) => {
+        const { peer, bus } = await gatewayOverPeer(t, startBatteryLight);
+
+        reportChange(peer, "basicInformation");
+
+        assert.deepEqual(bus.emitted, []);
     });
 
     test("endpointsOf throws NodeNotFoundError for an unknown node", async (t) => {

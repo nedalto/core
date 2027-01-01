@@ -24,7 +24,7 @@ export interface AttributeState {
     readonly value: AttributeValue;
 }
 
-/** A cluster of an endpoint, with its attributes and the commands the device accepts. */
+/** A cluster of an endpoint or of a node, with its attributes and the commands the device accepts. */
 export interface ClusterState {
     /** The Matter cluster id. */
     readonly id: number;

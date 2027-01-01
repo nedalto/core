@@ -19,6 +19,7 @@ What follows from this for a client is in [the protocol](../protocol.md#requests
 
 **What it exposes.**
 An endpoint is exposed when it is not the root of its node (endpoint 0, which holds the fabrics and can remove them), the SDK has its structure, and it is not being deleted (`isExposed` in `packages/matter/src/addressing.ts`); any other is an `EndpointNotFoundError`.
+What clients get of the root is in [0012](0012-administration-and-state-of-a-node.md).
 A cluster that the endpoint lacks is rejected without contacting the device.
 
 **How it writes.**

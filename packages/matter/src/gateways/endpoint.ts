@@ -23,11 +23,12 @@ import {
     type InteractionTarget,
 } from "@nedalto/contract/endpoint/errors.ts";
 import type { EndpointGateway } from "@nedalto/contract/endpoint/ports.ts";
-import type { AttributeState, AttributeValue, ClusterState, EndpointShape } from "@nedalto/contract/endpoint/types.ts";
+import type { AttributeValue, EndpointShape } from "@nedalto/contract/endpoint/types.ts";
 
 import { endpointIdOf, endpointOf, isExposed, nodeIdOf, type PeerEndpoint } from "../addressing.ts";
 import { atomically, type CommandOutcome } from "../atomic-write.ts";
 import { classifyAttributeStatus, classifyCommandStatus, classifyInteractionError } from "../classify.ts";
+import { attributesOf, clusterStateOf, isListed } from "../clusters.ts";
 import { deviceNameOf, renamedBy } from "../naming.ts";
 import { normalizeValue } from "../normalize.ts";
 import { invokeRequest, readRequest, writeRequest } from "../request.ts";
@@ -78,12 +79,6 @@ function deviceTypeOf(peer: ClientNode, endpoint: Endpoint): number | null {
     }
     return deviceType === EndpointType.UNKNOWN_DEVICE_TYPE ? null : deviceType;
 }
-
-// @matter/node 0.18.2: the state of a peer has a value for a mandatory attribute that its AttributeList leaves out,
-// although the device does not have it: a read of it fails as unsupported. An empty list says nothing: some devices
-// report one, or none, with their attributes, and the SDK then takes those it received (`ClientStructure`).
-const isListed = (attributeList: readonly number[], attributeId: number): boolean =>
-    attributeList.length === 0 || attributeList.includes(attributeId);
 
 // These two give back what the device refuses, instead of throwing it: they run inside `#limited`, which takes an error
 // for one of the SDK.
@@ -241,23 +236,6 @@ export class MatterEndpointGateway implements EndpointGateway {
     describe(endpointId: EndpointId): EndpointShape {
         const { nodeId, peer, endpoint } = this.#resolve(endpointId);
         const behaviors = Object.values(endpoint.behaviors.supported).filter(ClusterBehavior.is);
-        const clusters = behaviors.map((behavior): ClusterState => {
-            const state = endpoint.stateOf(behavior.id);
-            const { attributeList, acceptedCommandList } = endpoint.globalsOf(behavior.id);
-            const attributes: AttributeState[] = [];
-            // @matter/types 0.18.2: `ClusterType.attributes()` leaves the global attributes out of the cluster.
-            for (const [name, attribute] of Object.entries(behavior.cluster.attributes ?? {})) {
-                const value = state[name];
-                if (value !== undefined && isListed(attributeList, attribute.id)) {
-                    attributes.push({ id: attribute.id, value: normalizeValue(value) });
-                }
-            }
-            return {
-                id: behavior.cluster.id,
-                attributes,
-                acceptedCommands: [...acceptedCommandList],
-            };
-        });
         const parent = endpoint.owner;
         return {
             deviceName: deviceNameOf(peer, endpoint),
@@ -265,7 +243,7 @@ export class MatterEndpointGateway implements EndpointGateway {
             // never reparents an endpoint, so one that a device moves without removing it keeps its old parent.
             parentId: parent === undefined || parent === peer ? null : endpointIdOf(nodeId, parent),
             deviceType: deviceTypeOf(peer, endpoint),
-            clusters,
+            clusters: behaviors.map((behavior) => clusterStateOf(endpoint, behavior)),
         };
     }
 
@@ -294,26 +272,13 @@ export class MatterEndpointGateway implements EndpointGateway {
             return;
         }
         const endpointId = endpointIdOf(nodeId, endpoint);
-        const attributes = behavior.cluster.attributes ?? {};
-        const state = endpoint.stateOf(behavior.id);
-        const { attributeList } = endpoint.globalsOf(behavior.id);
-        // @matter/node 0.18.2: a change without `properties` is about all of them, and one can name what is not in the
-        // cluster, such as a global attribute, or an optional attribute left without a value when the peer drops it.
-        for (const name of properties ?? Object.keys(attributes)) {
-            const attribute = attributes[name];
-            const value = state[name];
-            if (attribute !== undefined && value !== undefined && isListed(attributeList, attribute.id)) {
-                this.#bus.emit("$endpoint:attribute-changed", {
-                    endpointId,
-                    clusterId: behavior.cluster.id,
-                    attributeId: attribute.id,
-                    value: normalizeValue(value),
-                });
-            }
+        const clusterId = behavior.cluster.id;
+        for (const { id, value } of attributesOf(endpoint, behavior, properties)) {
+            this.#bus.emit("$endpoint:attribute-changed", { endpointId, clusterId, attributeId: id, value });
         }
         // @matter/node 0.18.2: the SDK changes the device type of the endpoint with no change of its lifecycle, so the
         // node gateway does not report it as a change of the shape.
-        if (behavior.cluster.id === DescriptorClient.cluster.id && (properties?.includes("deviceTypeList") ?? true)) {
+        if (clusterId === DescriptorClient.cluster.id && (properties?.includes("deviceTypeList") ?? true)) {
             this.#bus.emit("$endpoint:shape-changed", { endpointId });
         }
     }

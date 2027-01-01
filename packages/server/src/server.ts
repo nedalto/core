@@ -45,7 +45,7 @@ export function createWebSocketTransport(
     options: WebSocketTransportOptions,
 ): Transport {
     const logger = rootLogger.get("Server");
-    const nodeView = new NodeView({ nodeRepository, nodeGateway });
+    const nodeView = new NodeView({ logger, nodeRepository, nodeGateway });
     const endpointView = new EndpointView({ logger, endpointRepository, endpointGateway });
     const roomView = new RoomView(roomRepository);
     const nodeUseCase = new NodeUseCase({
@@ -55,6 +55,7 @@ export function createWebSocketTransport(
         endpointRepository,
         nodeGateway,
         bus,
+        nodeView,
         endpointView,
     });
     const endpointUseCase = new EndpointUseCase({ endpointRepository, roomRepository, bus });
