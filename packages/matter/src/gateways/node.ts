@@ -1,18 +1,30 @@
 import "../sdk-config.ts";
 import { Crypto, ObserverGroup } from "@matter/main";
 import { BasicInformationClient } from "@matter/main/behaviors/basic-information";
+import { ElectricalEnergyMeasurement } from "@matter/main/clusters/electrical-energy-measurement";
+import { ElectricalPowerMeasurement } from "@matter/main/clusters/electrical-power-measurement";
+import { PowerSource } from "@matter/main/clusters/power-source";
 import {
-    type ClientNode,
+    ChangeNotificationService,
+    ClientNode,
+    ClusterBehavior,
     type CommissioningClient,
     EndpointLifecycle,
     NodeConnectionState,
     type ServerNode,
 } from "@matter/main/node";
-import { ManualPairingCodeCodec, NodeId as SdkNodeId, type QrCodeData, QrPairingCodeCodec } from "@matter/main/types";
+import {
+    type ClusterId,
+    ManualPairingCodeCodec,
+    NodeId as SdkNodeId,
+    type QrCodeData,
+    QrPairingCodeCodec,
+} from "@matter/main/types";
 
 import { ValidationError } from "@nedalto/contract/common/errors.ts";
 import { type EndpointId, type NodeId, parseNodeId, toNodeId } from "@nedalto/contract/common/ids.ts";
 import type { DeviceEventBus } from "@nedalto/contract/device-events.ts";
+import type { ClusterState } from "@nedalto/contract/endpoint/types.ts";
 import type { Logger } from "@nedalto/contract/logger/ports.ts";
 import { NodeNotFoundError } from "@nedalto/contract/node/errors.ts";
 import type { NodeGateway } from "@nedalto/contract/node/ports.ts";
@@ -20,10 +32,19 @@ import type { NodeConnection, NodeInfo } from "@nedalto/contract/node/types.ts";
 
 import { endpointIdOf, isExposed, nodeIdOf, peerOf } from "../addressing.ts";
 import { classifyCommissioningError, classifyDecommissioningError } from "../classify.ts";
+import { attributesOf, clusterStateOf } from "../clusters.ts";
 import { deviceNameOf } from "../naming.ts";
 import { normalizeInteger } from "../normalize.ts";
 
 const QR_PREFIX = "MT:";
+
+// The clusters of endpoint 0 that hold the state of the device. Any other counts as its administration, which clients
+// do not get: see `docs/decisions/0012-administration-and-state-of-a-node.md`.
+const NODE_CLUSTERS: readonly ClusterId[] = [
+    PowerSource.id,
+    ElectricalPowerMeasurement.id,
+    ElectricalEnergyMeasurement.id,
+];
 
 interface ObservedPeer {
     readonly observers: ObserverGroup;
@@ -59,7 +80,7 @@ export class MatterNodeGateway implements NodeGateway {
     readonly #logger: Logger;
     readonly #bus: DeviceEventBus;
     readonly #controller: ServerNode;
-    readonly #collectionObservers = new ObserverGroup();
+    readonly #observers = new ObserverGroup();
     readonly #peers = new Map<ClientNode, ObservedPeer>();
 
     constructor(logger: Logger, bus: DeviceEventBus, controller: ServerNode) {
@@ -73,12 +94,12 @@ export class MatterNodeGateway implements NodeGateway {
             this.#nodeIdOf(peer);
         }
         // Not resolved here: the address of a peer cannot be read inside `peers.added`.
-        this.#collectionObservers.on(controller.peers.added, (peer) => {
+        this.#observers.on(controller.peers.added, (peer) => {
             this.#observePeer(peer);
         });
         // @matter/node 0.18.2: a peer leaves this set when it is destroyed, also while the controller closes, which is
         // why `close()` comes first.
-        this.#collectionObservers.on(controller.peers.deleted, (peer) => {
+        this.#observers.on(controller.peers.deleted, (peer) => {
             const nodeId = this.#nodeIdOf(peer);
             this.#peers.get(peer)?.observers.close();
             this.#peers.delete(peer);
@@ -87,11 +108,14 @@ export class MatterNodeGateway implements NodeGateway {
                 this.#bus.emit("$node:deleted", { nodeId });
             }
         });
+        this.#observers.on(controller.env.get(ChangeNotificationService).change, (change) => {
+            this.#reportAttributes(change);
+        });
     }
 
-    /** Stops reporting the nodes' connections and structure, and their deletion. */
+    /** Stops reporting the nodes' connections, clusters and structure, and their deletion. */
     close(): void {
-        this.#collectionObservers.close();
+        this.#observers.close();
         for (const { observers } of this.#peers.values()) {
             observers.close();
         }
@@ -144,6 +168,17 @@ export class MatterNodeGateway implements NodeGateway {
         return peer === undefined ? "disconnected" : toNodeConnection(peer.lifecycle.connectionState);
     }
 
+    clustersOf(nodeId: NodeId): readonly ClusterState[] {
+        const peer = peerOf(this.#controller, nodeId);
+        if (!peer?.lifecycle.isSeeded) {
+            return [];
+        }
+        return NODE_CLUSTERS.flatMap((clusterId) => {
+            const behavior = peer.behaviors.forCluster(clusterId);
+            return behavior === undefined ? [] : clusterStateOf(peer, behavior);
+        });
+    }
+
     getInfo(nodeId: NodeId): NodeInfo | null {
         const peer = this.#peer(nodeId);
         // @matter/node 0.18.2: until then the node has no Basic Information to read.
@@ -187,8 +222,14 @@ export class MatterNodeGateway implements NodeGateway {
             });
         });
         observers.on(peer.lifecycle.changed, (change, endpoint) => {
-            // The peer is endpoint 0, which is not exposed.
+            // The peer is endpoint 0, which is not exposed but gives the node its clusters. @matter/node 0.18.2: the
+            // first read of the structure reports each one as it is installed, and `seeded` then stands for them all.
             if (endpoint === peer) {
+                if (change === EndpointLifecycle.Change.ServersChanged && peer.lifecycle.isSeeded) {
+                    this.#report(peer, (nodeId) => {
+                        this.#bus.emit("$node:shape-changed", { nodeId });
+                    });
+                }
                 return;
             }
             if (change === EndpointLifecycle.Change.PartsReady || change === EndpointLifecycle.Change.Destroyed) {
@@ -203,8 +244,27 @@ export class MatterNodeGateway implements NodeGateway {
         });
         observers.on(peer.lifecycle.seeded, () => {
             this.#report(peer, (nodeId) => {
+                this.#bus.emit("$node:shape-changed", { nodeId });
                 this.#bus.emit("$node:endpoints-changed", { nodeId });
             });
+        });
+    }
+
+    // @matter/node 0.18.2: the service reports the changes of every endpoint, those of the controller too, and only the
+    // root of a peer is a `ClientNode`. Until it is seeded, `clustersOf` gives no cluster that could change.
+    #reportAttributes(change: ChangeNotificationService.Change): void {
+        if (change.kind !== "update" || !ClusterBehavior.is(change.behavior)) {
+            return;
+        }
+        const { endpoint, behavior, properties } = change;
+        const clusterId = behavior.cluster.id;
+        if (!(endpoint instanceof ClientNode) || !endpoint.lifecycle.isSeeded || !NODE_CLUSTERS.includes(clusterId)) {
+            return;
+        }
+        this.#report(endpoint, (nodeId) => {
+            for (const { id, value } of attributesOf(endpoint, behavior, properties)) {
+                this.#bus.emit("$node:attribute-changed", { nodeId, clusterId, attributeId: id, value });
+            }
         });
     }
 

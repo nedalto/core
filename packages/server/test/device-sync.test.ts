@@ -6,7 +6,7 @@ import type { EndpointShape } from "@nedalto/contract/endpoint/types.ts";
 
 import { createDeviceSync } from "../src/device-sync.ts";
 import { RecordingBus } from "./helpers/bus.ts";
-import { LIGHT_SHAPE, recordOf, stateOf } from "./helpers/fixtures.ts";
+import { BATTERY, LIGHT_SHAPE, recordOf, stateOf } from "./helpers/fixtures.ts";
 import { FakeEndpointGateway, FakeNodeGateway } from "./helpers/gateway.ts";
 import { RecordingLogger } from "./helpers/logger.ts";
 import { MemoryEndpointRepository, MemoryNodeRepository } from "./helpers/repository.ts";
@@ -203,6 +203,8 @@ describe("createDeviceSync", () => {
         endpointGateway.shapes.set(light, LIGHT_SHAPE);
 
         bus.notify("$node:connection-changed", { nodeId: OTHER, connection: "connected" });
+        bus.notify("$node:attribute-changed", { nodeId: OTHER, clusterId: 0x2f, attributeId: 0x0c, value: 20 });
+        bus.notify("$node:shape-changed", { nodeId: OTHER });
         bus.notify("$node:endpoints-changed", { nodeId: OTHER });
         bus.notify("$node:deleted", { nodeId: OTHER });
         bus.notify("$endpoint:shape-changed", { endpointId: light });
@@ -223,6 +225,34 @@ describe("createDeviceSync", () => {
             {
                 name: "node:connection-changed",
                 payload: { nodeId: NODE, connection: "reconnecting", timestamp: 1_000 },
+            },
+        ]);
+    });
+
+    test("turns a change of an attribute of a stored node into node:attribute-changed", async (context) => {
+        context.mock.timers.enable({ apis: ["Date"], now: 1_000 });
+        const { bus, sync } = setup();
+        await sync.start();
+        const change = { nodeId: NODE, clusterId: 0x2f, attributeId: 0x0c, value: 20 };
+
+        bus.notify("$node:attribute-changed", change);
+
+        assert.deepEqual(bus.emitted, [{ name: "node:attribute-changed", payload: { ...change, timestamp: 1_000 } }]);
+    });
+
+    test("turns a change of the shape of a stored node into node:shape-changed, with the state the view composes", async (context) => {
+        context.mock.timers.enable({ apis: ["Date"], now: 1_000 });
+        const { bus, nodeGateway, sync } = setup();
+        await sync.start();
+        nodeGateway.connections.set(NODE, "connected");
+        nodeGateway.clusters.set(NODE, [BATTERY]);
+
+        bus.notify("$node:shape-changed", { nodeId: NODE });
+
+        assert.deepEqual(bus.emitted, [
+            {
+                name: "node:shape-changed",
+                payload: { node: { id: NODE, connection: "connected", clusters: [BATTERY] }, timestamp: 1_000 },
             },
         ]);
     });

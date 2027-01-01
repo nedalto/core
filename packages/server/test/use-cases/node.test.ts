@@ -6,8 +6,9 @@ import { CommissioningFailedError, NodeNotFoundError, NodeUnreachableError } fro
 
 import { NodeUseCase } from "../../src/use-cases/node.ts";
 import { EndpointView } from "../../src/views/endpoint.ts";
+import { NodeView } from "../../src/views/node.ts";
 import { RecordingBus } from "../helpers/bus.ts";
-import { LIGHT_SHAPE, recordOf, stateOf } from "../helpers/fixtures.ts";
+import { BATTERY, LIGHT_SHAPE, recordOf, stateOf } from "../helpers/fixtures.ts";
 import { FakeEndpointGateway, FakeNodeGateway } from "../helpers/gateway.ts";
 import { RecordingLogger } from "../helpers/logger.ts";
 import { MemoryEndpointRepository, MemoryNodeRepository } from "../helpers/repository.ts";
@@ -37,6 +38,7 @@ function setup() {
         endpointRepository,
         nodeGateway,
         bus,
+        nodeView: new NodeView({ logger, nodeRepository, nodeGateway }),
         endpointView: new EndpointView({ logger, endpointRepository, endpointGateway }),
     });
     return { logger, bus, transactor, nodeRepository, endpointRepository, nodeGateway, endpointGateway, useCase };
@@ -68,10 +70,11 @@ describe("NodeUseCase", () => {
         assert.deepEqual([...endpointRepository.records.values()], [recordOf(FIRST), recordOf(SECOND)]);
     });
 
-    test("commission emits node:added with the node and the state of every endpoint it stored", async (context) => {
+    test("commission emits node:added with the state of the node and of every endpoint it stored", async (context) => {
         context.mock.timers.enable({ apis: ["Date"], now: 1_000 });
         const { bus, nodeGateway, useCase } = setup();
         nodeGateway.connections.set(NODE, "connected");
+        nodeGateway.clusters.set(NODE, [BATTERY]);
 
         await useCase.commission(SETUP_CODE);
 
@@ -79,7 +82,7 @@ describe("NodeUseCase", () => {
             {
                 name: "node:added",
                 payload: {
-                    node: { id: NODE, connection: "connected" },
+                    node: { id: NODE, connection: "connected", clusters: [BATTERY] },
                     endpoints: [stateOf(recordOf(FIRST)), stateOf(recordOf(SECOND))],
                     timestamp: 1_000,
                 },
@@ -120,7 +123,7 @@ describe("NodeUseCase", () => {
             {
                 name: "node:added",
                 payload: {
-                    node: { id: NODE, connection: "disconnected" },
+                    node: { id: NODE, connection: "disconnected", clusters: [] },
                     endpoints: [stateOf(recordOf(FIRST))],
                     timestamp: 1_000,
                 },
@@ -190,7 +193,7 @@ describe("NodeUseCase", () => {
             {
                 name: "node:added",
                 payload: {
-                    node: { id: NODE, connection: "disconnected" },
+                    node: { id: NODE, connection: "disconnected", clusters: [] },
                     endpoints: [stateOf(recordOf(FIRST)), stateOf(recordOf(SECOND))],
                     timestamp: 1_000,
                 },

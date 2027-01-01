@@ -1,4 +1,5 @@
 import type { EndpointId, NodeId } from "../common/ids.ts";
+import type { ClusterState } from "../endpoint/types.ts";
 import type { NodeConnection, NodeInfo, NodeRecord } from "./types.ts";
 
 /** Persistence of nodes. */
@@ -49,6 +50,12 @@ export interface NodeGateway {
 
     /** How the hub stands with the node now. It does not contact the device, and an unknown node is `disconnected`. */
     connectionOf(nodeId: NodeId): NodeConnection;
+
+    /**
+     * The `clusters` of `NodeState`, as the controller last had them. It does not contact the device, and there are
+     * none for an unknown node or before the controller has read its structure.
+     */
+    clustersOf(nodeId: NodeId): readonly ClusterState[];
 
     /**
      * What the node reports about itself, or `null` before the controller has read its structure.

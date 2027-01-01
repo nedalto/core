@@ -7,7 +7,9 @@ import { NodeNotFoundError } from "@nedalto/contract/node/errors.ts";
 import type { NodeInfo } from "@nedalto/contract/node/types.ts";
 
 import { NodeView } from "../../src/views/node.ts";
+import { BATTERY } from "../helpers/fixtures.ts";
 import { FakeNodeGateway } from "../helpers/gateway.ts";
+import { RecordingLogger } from "../helpers/logger.ts";
 import { MemoryNodeRepository } from "../helpers/repository.ts";
 
 const ONLINE = toNodeId(10n);
@@ -33,22 +35,39 @@ function setup(nodeGateway = new FakeNodeGateway()) {
     nodeRepository.create(ONLINE);
     nodeRepository.create(OFFLINE);
     nodeGateway.connections.set(ONLINE, "connected");
-    return { nodeGateway, view: new NodeView({ nodeRepository, nodeGateway }) };
+    nodeGateway.clusters.set(ONLINE, [BATTERY]);
+    const logger = new RecordingLogger();
+    return { logger, nodeGateway, view: new NodeView({ logger, nodeRepository, nodeGateway }) };
 }
 
 describe("NodeView", () => {
-    test("lists the stored nodes, each with the connection the gateway says", () => {
+    test("lists the stored nodes, each with the connection and the clusters the gateway says", () => {
         assert.deepEqual(setup().view.list(), [
-            { id: ONLINE, connection: "connected" },
-            { id: OFFLINE, connection: "disconnected" },
+            { id: ONLINE, connection: "connected", clusters: [BATTERY] },
+            { id: OFFLINE, connection: "disconnected", clusters: [] },
         ]);
     });
 
-    test("get returns the node with the connection the gateway says", () => {
+    test("get returns the node with the connection and the clusters the gateway says", () => {
         const { view } = setup();
 
-        assert.deepEqual(view.get(ONLINE), { id: ONLINE, connection: "connected" });
-        assert.deepEqual(view.get(OFFLINE), { id: OFFLINE, connection: "disconnected" });
+        assert.deepEqual(view.get(ONLINE), { id: ONLINE, connection: "connected", clusters: [BATTERY] });
+        assert.deepEqual(view.get(OFFLINE), { id: OFFLINE, connection: "disconnected", clusters: [] });
+    });
+
+    test("stateOf gives the node no clusters and writes the error when the gateway fails to give them", () => {
+        const failure = new TypeError("bug");
+        class FailingGateway extends FakeNodeGateway {
+            override clustersOf(): never {
+                throw failure;
+            }
+        }
+        const { logger, view } = setup(new FailingGateway());
+
+        assert.deepEqual(view.stateOf({ id: ONLINE }), { id: ONLINE, connection: "connected", clusters: [] });
+        assert.deepEqual(logger.calls, [
+            { level: "error", values: ["node left without clusters, they could not be read", ONLINE, failure] },
+        ]);
     });
 
     test("get and getInfo throw NodeNotFoundError, naming the node, when the node is not stored", () => {

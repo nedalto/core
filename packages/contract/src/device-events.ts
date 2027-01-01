@@ -19,6 +19,19 @@ export type DeviceEventMap = Prefixed<{
         readonly connection: NodeConnection;
     };
 
+    /** An attribute of a cluster that `NodeGateway.clustersOf` gives took a new value. */
+    "$node:attribute-changed": {
+        readonly nodeId: NodeId;
+        readonly clusterId: number;
+        readonly attributeId: number;
+        readonly value: AttributeValue;
+    };
+
+    /** The clusters of the node, or the attributes of one, may have changed: `NodeGateway.clustersOf` gives them. */
+    "$node:shape-changed": {
+        readonly nodeId: NodeId;
+    };
+
     /** The endpoints of the node may have changed: `NodeGateway.endpointsOf` says which it has. */
     "$node:endpoints-changed": {
         readonly nodeId: NodeId;
@@ -29,20 +42,20 @@ export type DeviceEventMap = Prefixed<{
         readonly nodeId: NodeId;
     };
 
-    /**
-     * The endpoint gained or lost a cluster, or an attribute or an accepted command of one, or changed its device type,
-     * or its device took another name: `EndpointGateway.describe` gives its new shape.
-     */
-    "$endpoint:shape-changed": {
-        readonly endpointId: EndpointId;
-    };
-
     /** An attribute of the endpoint took a new value. */
     "$endpoint:attribute-changed": {
         readonly endpointId: EndpointId;
         readonly clusterId: number;
         readonly attributeId: number;
         readonly value: AttributeValue;
+    };
+
+    /**
+     * The endpoint gained or lost a cluster, or an attribute or an accepted command of one, or changed its device type,
+     * or its device took another name: `EndpointGateway.describe` gives its new shape.
+     */
+    "$endpoint:shape-changed": {
+        readonly endpointId: EndpointId;
     };
 }>;
 

@@ -7,6 +7,7 @@ import { NodeNotFoundError } from "@nedalto/contract/node/errors.ts";
 import type { NodeGateway, NodeRepository } from "@nedalto/contract/node/ports.ts";
 
 import type { EndpointView } from "../views/endpoint.ts";
+import type { NodeView } from "../views/node.ts";
 
 export interface NodeUseCaseDeps {
     readonly logger: Logger;
@@ -15,6 +16,7 @@ export interface NodeUseCaseDeps {
     readonly endpointRepository: EndpointRepository;
     readonly nodeGateway: NodeGateway;
     readonly bus: ClientEventBus;
+    readonly nodeView: NodeView;
     readonly endpointView: EndpointView;
 }
 
@@ -26,6 +28,7 @@ export class NodeUseCase {
     readonly #endpointRepository: EndpointRepository;
     readonly #nodeGateway: NodeGateway;
     readonly #bus: ClientEventBus;
+    readonly #nodeView: NodeView;
     readonly #endpointView: EndpointView;
 
     constructor({
@@ -35,6 +38,7 @@ export class NodeUseCase {
         endpointRepository,
         nodeGateway,
         bus,
+        nodeView,
         endpointView,
     }: NodeUseCaseDeps) {
         this.#logger = logger;
@@ -43,6 +47,7 @@ export class NodeUseCase {
         this.#endpointRepository = endpointRepository;
         this.#nodeGateway = nodeGateway;
         this.#bus = bus;
+        this.#nodeView = nodeView;
         this.#endpointView = endpointView;
     }
 
@@ -67,7 +72,8 @@ export class NodeUseCase {
     /**
      * Stores a node that the controller has and the database does not, with the endpoints the controller has, in one
      * transaction, and emits `node:added`. A node whose structure the controller has not read yet is stored without
-     * endpoints, which come with the next change of its endpoints.
+     * endpoints, which come with the next change of its endpoints, and announced without clusters, which come with the
+     * next change of its shape.
      */
     adopt(nodeId: NodeId): void {
         const endpoints = this.#nodeGateway.endpointsOf(nodeId);
@@ -76,7 +82,7 @@ export class NodeUseCase {
             return endpoints.map((id) => this.#endpointRepository.create(id));
         });
         this.#bus.emit("node:added", {
-            node: { id: nodeId, connection: this.#nodeGateway.connectionOf(nodeId) },
+            node: this.#nodeView.stateOf({ id: nodeId }),
             endpoints: records.flatMap((record) => this.#endpointView.stateOf(record) ?? []),
             timestamp: Date.now(),
         });

@@ -10,6 +10,7 @@ import type { NodeGateway, NodeRepository } from "@nedalto/contract/node/ports.t
 
 import { NodeUseCase } from "./use-cases/node.ts";
 import { EndpointView } from "./views/endpoint.ts";
+import { NodeView } from "./views/node.ts";
 
 /** The ports DeviceSync reads, writes and reports through. */
 export interface DeviceSyncDeps {
@@ -31,6 +32,7 @@ class DeviceSync implements Lifecycle {
     readonly #endpointRepository: EndpointRepository;
     readonly #nodeGateway: NodeGateway;
     readonly #bus: EventBus<ClientEventMap & DeviceEventMap>;
+    readonly #nodeView: NodeView;
     readonly #endpointView: EndpointView;
     readonly #nodeUseCase: NodeUseCase;
     #unsubscribes: readonly Unsubscribe[] | undefined;
@@ -50,6 +52,7 @@ class DeviceSync implements Lifecycle {
         this.#endpointRepository = endpointRepository;
         this.#nodeGateway = nodeGateway;
         this.#bus = bus;
+        this.#nodeView = new NodeView({ logger, nodeRepository, nodeGateway });
         this.#endpointView = new EndpointView({ logger, endpointRepository, endpointGateway });
         this.#nodeUseCase = new NodeUseCase({
             logger,
@@ -58,6 +61,7 @@ class DeviceSync implements Lifecycle {
             endpointRepository,
             nodeGateway,
             bus,
+            nodeView: this.#nodeView,
             endpointView: this.#endpointView,
         });
     }
@@ -80,11 +84,13 @@ class DeviceSync implements Lifecycle {
         }
         // After the pass, which does not wait: nothing is reported in between, and a pass that fails leaves none.
         this.#unsubscribes = [
-            this.#on("$node:connection-changed", (notice) => this.#onConnectionChanged(notice)),
-            this.#on("$node:endpoints-changed", ({ nodeId }) => this.#onEndpointsChanged(nodeId)),
+            this.#on("$node:connection-changed", (notice) => this.#onNodeConnectionChanged(notice)),
+            this.#on("$node:attribute-changed", (notice) => this.#onNodeAttributeChanged(notice)),
+            this.#on("$node:shape-changed", ({ nodeId }) => this.#onNodeShapeChanged(nodeId)),
+            this.#on("$node:endpoints-changed", ({ nodeId }) => this.#onNodeEndpointsChanged(nodeId)),
             this.#on("$node:deleted", ({ nodeId }) => this.#nodeUseCase.forget(nodeId)),
-            this.#on("$endpoint:shape-changed", ({ endpointId }) => this.#onShapeChanged(endpointId)),
-            this.#on("$endpoint:attribute-changed", (notice) => this.#onAttributeChanged(notice)),
+            this.#on("$endpoint:attribute-changed", (notice) => this.#onEndpointAttributeChanged(notice)),
+            this.#on("$endpoint:shape-changed", ({ endpointId }) => this.#onEndpointShapeChanged(endpointId)),
         ];
     }
 
@@ -107,28 +113,44 @@ class DeviceSync implements Lifecycle {
         });
     }
 
-    #onConnectionChanged({ nodeId, connection }: DeviceEventMap["$node:connection-changed"]): void {
+    #onNodeConnectionChanged({ nodeId, connection }: DeviceEventMap["$node:connection-changed"]): void {
         if (this.#nodeRepository.findById(nodeId) !== null) {
             this.#bus.emit("node:connection-changed", { nodeId, connection, timestamp: Date.now() });
         }
     }
 
-    #onEndpointsChanged(nodeId: NodeId): void {
+    #onNodeAttributeChanged({
+        nodeId,
+        clusterId,
+        attributeId,
+        value,
+    }: DeviceEventMap["$node:attribute-changed"]): void {
+        if (this.#nodeRepository.findById(nodeId) !== null) {
+            this.#bus.emit("node:attribute-changed", {
+                nodeId,
+                clusterId,
+                attributeId,
+                value,
+                timestamp: Date.now(),
+            });
+        }
+    }
+
+    #onNodeShapeChanged(nodeId: NodeId): void {
+        const record = this.#nodeRepository.findById(nodeId);
+        if (record !== null) {
+            this.#bus.emit("node:shape-changed", { node: this.#nodeView.stateOf(record), timestamp: Date.now() });
+        }
+    }
+
+    #onNodeEndpointsChanged(nodeId: NodeId): void {
         // A node that is being commissioned is stored when its commissioning returns, with the endpoints it has then.
         if (this.#nodeRepository.findById(nodeId) !== null) {
             this.#reconcile(nodeId);
         }
     }
 
-    #onShapeChanged(endpointId: EndpointId): void {
-        const record = this.#endpointRepository.findById(endpointId);
-        const endpoint = record === null ? null : this.#endpointView.stateOf(record);
-        if (endpoint !== null) {
-            this.#bus.emit("endpoint:shape-changed", { endpoint, timestamp: Date.now() });
-        }
-    }
-
-    #onAttributeChanged({
+    #onEndpointAttributeChanged({
         endpointId,
         clusterId,
         attributeId,
@@ -142,6 +164,14 @@ class DeviceSync implements Lifecycle {
                 value,
                 timestamp: Date.now(),
             });
+        }
+    }
+
+    #onEndpointShapeChanged(endpointId: EndpointId): void {
+        const record = this.#endpointRepository.findById(endpointId);
+        const endpoint = record === null ? null : this.#endpointView.stateOf(record);
+        if (endpoint !== null) {
+            this.#bus.emit("endpoint:shape-changed", { endpoint, timestamp: Date.now() });
         }
     }
 
